@@ -1932,7 +1932,7 @@ dependencies = [
  "strata-btc-types",
  "strata-btc-verification",
  "strata-identifiers",
- "strata-l1-txfmt",
+ "strata-l1-txfmt 0.6.0",
  "strata-merkle",
  "strata-msg-fmt",
  "thiserror",
@@ -1984,7 +1984,7 @@ dependencies = [
  "strata-codec",
  "strata-codec-utils",
  "strata-l1-envelope-fmt",
- "strata-l1-txfmt",
+ "strata-l1-txfmt 0.6.0",
  "thiserror",
 ]
 
@@ -2002,7 +2002,7 @@ dependencies = [
  "strata-asm-manifest-types",
  "strata-btc-verification",
  "strata-identifiers",
- "strata-l1-txfmt",
+ "strata-l1-txfmt 0.6.0",
  "strata-merkle",
  "tree_hash",
  "tree_hash_derive",
@@ -2148,9 +2148,20 @@ source = "git+https://github.com/alpenlabs/strata-common?tag=v0.6.0#80bf497552e6
 dependencies = [
  "bitcoin",
  "strata-identifiers",
- "strata-l1-txfmt",
+ "strata-l1-txfmt 0.6.0",
  "thiserror",
  "tracing",
+]
+
+[[package]]
+name = "strata-l1-txfmt"
+version = "0.1.0"
+source = "git+https://github.com/alpenlabs/strata-common?tag=v0.5.1#b37657da6aa34586ba10c8d783b271308d3293f3"
+dependencies = [
+ "arbitrary",
+ "bitcoin",
+ "serde",
+ "thiserror",
 ]
 
 [[package]]
@@ -2243,7 +2254,7 @@ dependencies = [
  "strata-codec",
  "strata-da-framework",
  "strata-identifiers",
- "strata-l1-txfmt",
+ "strata-l1-txfmt 0.1.0",
  "strata-ol-da-common",
  "strata-ol-state-types",
  "strata-predicate",
