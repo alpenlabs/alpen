@@ -2162,7 +2162,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117725a109d387c937a1533ce01b450cbde6b88abceea8473c4d7a85853cda3c"
 dependencies = [
  "lazy_static",
- "windows-sys 0.59.0",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -3248,7 +3248,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3309,7 +3309,7 @@ checksum = "0ce92ff622d6dadf7349484f42c93271a0d49b7cc4d466a936405bacbe10aa78"
 dependencies = [
  "cfg-if",
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5040,7 +5040,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6775,7 +6775,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6834,7 +6834,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs 0.26.11",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6855,7 +6855,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs 1.0.10",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -8546,7 +8546,7 @@ dependencies = [
  "itertools 0.15.0",
  "serde",
  "smallvec",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "thiserror 2.0.20",
 ]
 
@@ -8562,7 +8562,7 @@ dependencies = [
  "sizzle-parser",
  "ssz",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "syn 2.0.117",
  "toml 1.1.2+spec-1.1.0",
@@ -8578,6 +8578,16 @@ dependencies = [
  "darling 0.23.0",
  "quote",
  "syn 2.0.117",
+]
+
+[[package]]
+name = "ssz_primitives"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "hex",
+ "rand 0.8.7",
+ "ruint",
 ]
 
 [[package]]
@@ -8599,7 +8609,7 @@ dependencies = [
  "serde",
  "serde_derive",
  "ssz",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "thiserror 2.0.20",
  "tree_hash",
 ]
@@ -8714,7 +8724,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.18.1",
  "ssz_types",
  "strata-btc-types",
  "strata-codec",
@@ -8782,7 +8792,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-asm-manifest-types",
  "strata-identifiers",
@@ -8839,7 +8849,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-codec",
  "strata-crypto",
@@ -9065,7 +9075,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-asm-manifest-types",
  "strata-btc-verification",
@@ -9137,7 +9147,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-codec",
  "strata-identifiers",
@@ -9158,7 +9168,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-btc-types",
  "strata-crypto",
@@ -9275,7 +9285,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-asm-bridge-types",
  "strata-asm-checkpoint-types",
@@ -9421,7 +9431,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-identifiers",
  "thiserror 2.0.20",
@@ -9681,7 +9691,7 @@ dependencies = [
  "serde",
  "ssz",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-codec",
  "thiserror 2.0.20",
@@ -9749,7 +9759,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-codec",
  "thiserror 2.0.20",
@@ -9907,7 +9917,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.18.1",
  "ssz_types",
  "strata-asm-common",
  "strata-crypto",
@@ -10082,7 +10092,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "strata-codec",
  "strata-identifiers",
@@ -10331,7 +10341,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.18.1",
  "ssz_types",
  "strata-acct-types",
  "strata-asm-manifest-types",
@@ -10352,7 +10362,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.18.1",
  "ssz_types",
  "strata-acct-types",
  "strata-asm-manifest-types",
@@ -10398,7 +10408,7 @@ name = "strata-ol-stf-v1"
 version = "0.6.0"
 dependencies = [
  "bitcoin-bosd 0.14.0",
- "ssz_primitives",
+ "ssz_primitives 0.18.1",
  "ssz_types",
  "strata-acct-types",
  "strata-asm-checkpoint-types",
@@ -10434,7 +10444,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.18.1",
  "ssz_types",
  "strata-acct-types",
  "strata-identifiers",
@@ -10491,7 +10501,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "ssz_types",
  "thiserror 2.0.20",
  "tree_hash",
@@ -10519,7 +10529,7 @@ version = "0.6.0"
 dependencies = [
  "k256 0.14.0",
  "ssz",
- "ssz_primitives",
+ "ssz_primitives 0.18.1",
  "strata-asm-checkpoint-types",
  "strata-asm-logs",
  "strata-asm-manifest-types",
@@ -10720,7 +10730,7 @@ dependencies = [
  "ssz",
  "ssz_codegen",
  "ssz_derive",
- "ssz_primitives",
+ "ssz_primitives 0.18.1",
  "ssz_types",
  "strata-acct-types",
  "strata-identifiers",
@@ -11182,7 +11192,7 @@ dependencies = [
  "getrandom 0.4.2",
  "once_cell",
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -11766,7 +11776,7 @@ dependencies = [
  "sha2 0.10.9",
  "smallvec",
  "ssz",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "thiserror 2.0.20",
 ]
 
