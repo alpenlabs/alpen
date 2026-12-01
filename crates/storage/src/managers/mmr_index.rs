@@ -211,6 +211,80 @@ impl MmrIndexHandle {
         })
     }
 
+    fn put_leaf_once_blocking(&self, leaf_index: u64, hash: Hash) -> DbResult<()> {
+        let leaf_count = self.get_leaf_count_blocking()?;
+        if leaf_index > leaf_count {
+            return Err(DbError::MmrIndexOutOfRange {
+                requested: leaf_index,
+                cur: leaf_count,
+            });
+        }
+        let next_leaf_count = leaf_index
+            .checked_add(1)
+            .ok_or(DbError::MmrIndexOutOfRange {
+                requested: leaf_index,
+                cur: leaf_count,
+            })?;
+        let new_leaf_count = leaf_count.max(next_leaf_count);
+        let is_append = leaf_index == leaf_count;
+
+        let mmr_id = self.mmr_id_bytes();
+        let leaf_pos = LeafPos::new(leaf_index);
+        let leaf_node_pos = leaf_pos.to_node_pos();
+
+        let mut read_positions = proof_positions(leaf_index, new_leaf_count);
+        if !is_append {
+            read_positions.push(leaf_node_pos);
+        }
+
+        let prefetched = self.fetch_node_paths_blocking(read_positions, !is_append)?;
+        let node_table = Self::get_scoped_node_table(&prefetched, &mmr_id);
+
+        let nodes_to_write = plan_put(leaf_index, hash, leaf_count, new_leaf_count, &node_table)?;
+
+        let mut batch = MmrBatchWrite::from_preconds_table(prefetched);
+        let mmr_batch = batch.entry(mmr_id);
+
+        if is_append {
+            mmr_batch.add_node_precond(leaf_node_pos, None);
+            mmr_batch.set_leaf_count(new_leaf_count);
+        } else if node_table.get_preimage(leaf_pos).is_some() {
+            mmr_batch.del_preimage(leaf_pos);
+        } else {
+            mmr_batch.add_preimage_precond(leaf_pos, None);
+        }
+
+        mmr_batch.set_expected_leaf_count(leaf_count);
+        for (node_pos, node_hash) in nodes_to_write {
+            mmr_batch.put_node(node_pos, node_hash);
+        }
+
+        self.ops.apply_update_blocking(batch)
+    }
+
+    /// Writes `hash` at `leaf_index`, appending when `leaf_index == leaf_count` or
+    /// overwriting an existing leaf in place when `leaf_index < leaf_count`.
+    ///
+    /// Recomputes every ancestor up to the leaf's peak in one atomic CAS batch
+    /// without removing later leaves. Overwriting a leaf that has a stored preimage
+    /// deletes the stale preimage in the same batch.
+    ///
+    /// Returns [`DbError::MmrIndexOutOfRange`] when `leaf_index` is past the current
+    /// end (`> leaf_count`) or would overflow `u64` leaf counts.
+    pub fn put_leaf_blocking(&self, leaf_index: u64, hash: Hash) -> DbResult<()> {
+        run_with_precondition_retries(self.max_retries, || {
+            self.put_leaf_once_blocking(leaf_index, hash)
+        })
+    }
+
+    /// Async variant of [`Self::put_leaf_blocking`].
+    pub async fn put_leaf(&self, leaf_index: u64, hash: Hash) -> DbResult<()> {
+        let this = self.clone();
+        spawn_blocking(move || this.put_leaf_blocking(leaf_index, hash))
+            .await
+            .map_err(DbError::from)?
+    }
+
     /// Extends a height-indexed MMR with a repeated sentinel prefix.
     ///
     /// Returns without writing when the count already reaches `target_leaf_count`.
@@ -813,31 +887,54 @@ fn compute_appended_leaf_count(leaf_count: u64) -> u64 {
 /// Plans the node writes for appending `hash` against a prefetched snapshot.
 fn plan_append(hash: Hash, leaf_count: u64, table: &NodeTable) -> DbResult<AppendPlan> {
     let new_leaf_count = compute_appended_leaf_count(leaf_count);
-
-    // `write_plan` reads each sibling on the new leaf's proof path. Ensure they
-    // are all present up front so a corrupt store surfaces as `MmrNodeNotFound`
-    // here — the same guarantee `plan_pop` makes — which leaves `write_plan`
-    // itself infallible (its only failure is a missing node).
-    for pos in compute_append_read_positions(leaf_count) {
-        require_node_hash(table, pos)?;
-    }
-
-    let writes =
-        write_plan::<Sha256Hasher, Infallible>(leaf_count, hash.0, new_leaf_count, |pos| {
-            Ok(table.get_node(pos).map(|h| h.0))
-        })
-        .unwrap_or_else(|err| {
-            unreachable!("append planning read a node the presence check did not cover: {err}")
-        });
+    let nodes_to_write = plan_put(leaf_count, hash, leaf_count, new_leaf_count, table)?;
 
     Ok(AppendPlan {
         leaf_pos: LeafPos::new(leaf_count),
         new_leaf_count,
-        nodes_to_write: writes
-            .into_iter()
-            .map(|(pos, node_hash)| (pos, Hash::from(node_hash)))
-            .collect(),
+        nodes_to_write,
     })
+}
+
+/// Plans the node writes for setting `hash` at `leaf_index` against a prefetched snapshot.
+///
+/// Covers both an append (`leaf_index == leaf_count`) and an in-place overwrite
+/// (`leaf_index < leaf_count`). Every required sibling — and, on an overwrite, every
+/// overwritten node along the path to the peak — must be present in `table` so a
+/// corrupt store surfaces as [`DbError::MmrNodeNotFound`] before writing.
+fn plan_put(
+    leaf_index: u64,
+    hash: Hash,
+    leaf_count: u64,
+    new_leaf_count: u64,
+    table: &NodeTable,
+) -> DbResult<Vec<(NodePos, Hash)>> {
+    // `write_plan` reads each sibling on the leaf's proof path. Ensure they are all
+    // present up front so a corrupt store surfaces as `MmrNodeNotFound` here — the
+    // same guarantee `plan_pop` makes — which leaves `write_plan` itself infallible
+    // (its only failure is a missing node).
+    for pos in proof_positions(leaf_index, new_leaf_count) {
+        require_node_hash(table, pos)?;
+    }
+
+    let writes =
+        write_plan::<Sha256Hasher, Infallible>(leaf_index, hash.0, new_leaf_count, |pos| {
+            Ok(table.get_node(pos).map(|h| h.0))
+        })
+        .unwrap_or_else(|err| {
+            unreachable!("put planning read a node the presence check did not cover: {err}")
+        });
+
+    if leaf_index < leaf_count {
+        for (pos, _) in &writes {
+            require_node_hash(table, *pos)?;
+        }
+    }
+
+    Ok(writes
+        .into_iter()
+        .map(|(pos, node_hash)| (pos, Hash::from(node_hash)))
+        .collect())
 }
 
 /// Plans the node deletions for popping the last leaf of `leaf_count`.
@@ -1798,5 +1895,140 @@ mod tests {
         assert_eq!(state.entries, 1);
         assert_eq!(state.roots.len(), 1);
         assert_eq!(state.roots[0], FixedBytes::from([0u8; 32]));
+    }
+
+    #[test]
+    fn test_put_leaf_appends_at_end_and_rejects_gaps() {
+        let handle = setup_handle();
+        let leaves: Vec<Hash> = (0..7u8).map(|i| Hash::from([i + 1; 32])).collect();
+
+        for (index, leaf) in leaves.iter().enumerate() {
+            handle
+                .put_leaf_blocking(index as u64, *leaf)
+                .expect("put leaf at end");
+        }
+
+        assert_eq!(handle.get_leaf_count_blocking().expect("leaf count"), 7);
+        assert_eq!(
+            handle.get_state_at_blocking(7).expect("state"),
+            build_reference_mmr(&leaves)
+        );
+
+        assert!(matches!(
+            handle
+                .put_leaf_blocking(8, Hash::from([0xaa; 32]))
+                .expect_err("gap past leaf count should fail"),
+            DbError::MmrIndexOutOfRange {
+                requested: 8,
+                cur: 7
+            }
+        ));
+        assert!(matches!(
+            handle
+                .put_leaf_blocking(u64::MAX, Hash::from([0xaa; 32]))
+                .expect_err("u64::MAX index should fail"),
+            DbError::MmrIndexOutOfRange {
+                requested: u64::MAX,
+                cur: 7
+            }
+        ));
+    }
+
+    #[test]
+    fn test_put_leaf_overwrites_in_place_across_peaks_and_preserves_later_leaves() {
+        let handle = setup_handle();
+        // Seven leaves span three peaks (4 + 2 + 1), covering multi-level and lone-peak updates.
+        let mut expected: Vec<Hash> = (0..7u8).map(|i| Hash::from([i + 1; 32])).collect();
+        for (index, leaf) in expected.iter().enumerate() {
+            handle
+                .put_leaf_blocking(index as u64, *leaf)
+                .expect("seed leaf");
+        }
+
+        // Overwrite in descending order across all three mountains so higher leaves must survive.
+        let updates = [
+            (6u64, Hash::from([0x66; 32])),
+            (4u64, Hash::from([0x44; 32])),
+            (2u64, Hash::from([0x22; 32])),
+            (0u64, Hash::from([0x10; 32])),
+        ];
+        for (index, hash) in updates {
+            handle
+                .put_leaf_blocking(index, hash)
+                .expect("overwrite leaf in place");
+            expected[index as usize] = hash;
+        }
+
+        assert_eq!(handle.get_leaf_count_blocking().expect("leaf count"), 7);
+
+        let reference = build_reference_mmr(&expected);
+        assert_eq!(handle.get_state_at_blocking(7).expect("state"), reference);
+        for (index, hash) in expected.iter().enumerate() {
+            let index = index as u64;
+            assert_eq!(
+                handle.get_leaf_blocking(index).expect("read leaf"),
+                Some(*hash)
+            );
+            let proof = handle.generate_proof_at(index, 7).expect("proof");
+            assert!(
+                reference.verify(&proof, &hash.0),
+                "proof for leaf {index} should verify after overwrite"
+            );
+        }
+
+        // Historical snapshot proofs at an earlier leaf count must also stay consistent.
+        let prefix_ref = build_reference_mmr(&expected[..5]);
+        assert_eq!(
+            handle.get_state_at_blocking(5).expect("prefix state"),
+            prefix_ref
+        );
+        for (index, hash) in expected[..5].iter().enumerate() {
+            let proof = handle
+                .generate_proof_at(index as u64, 5)
+                .expect("prefix proof");
+            assert!(
+                prefix_ref.verify(&proof, &hash.0),
+                "prefix proof for leaf {index} should verify"
+            );
+        }
+    }
+
+    #[test]
+    fn test_put_leaf_overwrite_clears_stale_preimage() {
+        let handle = setup_handle();
+        let mut hashes = append_leaves_with_preimages(&handle, 5);
+
+        let replacement = Hash::from([0xee; 32]);
+        handle
+            .put_leaf_blocking(2, replacement)
+            .expect("overwrite leaf 2");
+        hashes[2] = replacement;
+
+        assert_eq!(handle.get_leaf_count_blocking().expect("leaf count"), 5);
+        assert_eq!(
+            handle.get_leaf_blocking(2).expect("read leaf 2"),
+            Some(replacement)
+        );
+        assert!(matches!(
+            handle
+                .get_blocking(2)
+                .expect_err("overwritten leaf preimage should be deleted"),
+            DbError::MmrPayloadNotFound(pos) if pos == LeafPos::new(2)
+        ));
+
+        // Neighboring leaves and their preimages stay intact.
+        for (index, hash) in hashes.iter().enumerate() {
+            let index = index as u64;
+            assert_eq!(
+                handle.get_leaf_blocking(index).expect("read leaf"),
+                Some(*hash)
+            );
+            if index != 2 {
+                assert_eq!(
+                    handle.get_blocking(index).expect("sibling preimage intact"),
+                    vec![index as u8]
+                );
+            }
+        }
     }
 }

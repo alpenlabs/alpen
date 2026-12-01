@@ -34,4 +34,13 @@ ignore = [
   "RUSTSEC-2026-0391",
   "RUSTSEC-2026-0398",
   "RUSTSEC-2026-0403",
+  # curve25519-dalek 4.1.3 scalar multiplication arithmetic bug in the AVX-512
+  # backend, fixed in curve25519-dalek 5.1.0. curve25519-dalek comes in only
+  # through sp1-curves 6.10.0 (the latest SP1 release), which requires ^4.1.3
+  # and is absent from the SP1 checkpoint guest lockfile. sp1-curves calls
+  # curve25519-dalek only for Ed25519 point decompression, compression,
+  # addition, and doubling (`group::Group::double`), not the affected scalar
+  # multiplication path. Remove this entry once SP1 depends on
+  # curve25519-dalek >= 5.1.0.
+  "RUSTSEC-2026-0620",
 ]
