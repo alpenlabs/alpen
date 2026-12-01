@@ -202,7 +202,7 @@ strata-asm-params = { git = "https://github.com/alpenlabs/asm", tag = "v0.6.1" }
 strata-asm-proto-admin-txs = { git = "https://github.com/alpenlabs/asm", tag = "v0.6.1" }
 strata-asm-proto-bridge-txs = { git = "https://github.com/alpenlabs/asm", tag = "v0.6.1" }
 strata-asm-proto-checkpoint = { git = "https://github.com/alpenlabs/asm", tag = "v0.6.1" }
-strata-asm-proto-checkpoint-txs = { git = "https://github.com/alpenlabs/asm", tag = "v0.6.1" }
+strata-asm-proto-checkpoint-txs = { git = "https://github.com/alpenlabs/asm", tag = "v0.4.0" }
 strata-asm-proto-txs-test-utils = { git = "https://github.com/alpenlabs/asm", tag = "v0.6.1" }
 strata-asm-spec = { git = "https://github.com/alpenlabs/asm", tag = "v0.6.1", features = [
   "host",
