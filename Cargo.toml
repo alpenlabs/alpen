@@ -300,7 +300,7 @@ ssz_derive = { git = "https://github.com/alpenlabs/ssz-gen", tag = "v0.19.0" }
 ssz_primitives = { git = "https://github.com/alpenlabs/ssz-gen", tag = "v0.19.0" }
 ssz_types = { git = "https://github.com/alpenlabs/ssz-gen", tag = "v0.19.0" }
 tree_hash = { git = "https://github.com/alpenlabs/ssz-gen", tag = "v0.19.0" }
-tree_hash_derive = { git = "https://github.com/alpenlabs/ssz-gen", tag = "v0.19.0" }
+tree_hash_derive = { git = "https://github.com/alpenlabs/ssz-gen", tag = "v0.18.1" }
 
 # Disable debug_assertions in bitreq to dodge a known concurrency race in its
 # `next_request_id >= readable_request_id` invariant, which fires under

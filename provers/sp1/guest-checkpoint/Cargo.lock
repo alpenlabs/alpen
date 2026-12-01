@@ -1822,7 +1822,7 @@ dependencies = [
  "syn 2.0.119",
  "toml",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -1876,7 +1876,7 @@ dependencies = [
  "strata-merkle",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -1915,7 +1915,7 @@ dependencies = [
  "strata-predicate",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -1971,7 +1971,7 @@ dependencies = [
  "strata-msg-fmt",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2005,7 +2005,7 @@ dependencies = [
  "strata-l1-txfmt",
  "strata-merkle",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2036,7 +2036,7 @@ dependencies = [
  "strata-identifiers",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2058,7 +2058,7 @@ dependencies = [
  "strata-identifiers",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2109,7 +2109,7 @@ dependencies = [
  "strata-identifiers",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
  "zeroize",
 ]
 
@@ -2180,7 +2180,7 @@ dependencies = [
  "strata-codec",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2216,7 +2216,7 @@ dependencies = [
  "strata-predicate",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -2266,7 +2266,7 @@ dependencies = [
  "strata-msg-fmt",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2342,7 +2342,7 @@ dependencies = [
  "strata-snark-acct-types",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -2365,7 +2365,7 @@ dependencies = [
  "strata-predicate",
  "strata-snark-acct-types",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -2429,7 +2429,7 @@ dependencies = [
  "strata-ol-logs",
  "strata-predicate",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -2448,7 +2448,7 @@ dependencies = [
  "ssz_types",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
  "zkaleido-sp1-groth16-verifier",
 ]
 
@@ -2499,7 +2499,7 @@ dependencies = [
  "strata-predicate",
  "thiserror",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -2682,6 +2682,16 @@ dependencies = [
  "ssz",
  "ssz_primitives",
  "thiserror",
+]
+
+[[package]]
+name = "tree_hash_derive"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "darling",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
