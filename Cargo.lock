@@ -2162,7 +2162,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "117725a109d387c937a1533ce01b450cbde6b88abceea8473c4d7a85853cda3c"
 dependencies = [
  "lazy_static",
- "windows-sys 0.59.0",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -3248,7 +3248,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3309,7 +3309,7 @@ checksum = "0ce92ff622d6dadf7349484f42c93271a0d49b7cc4d466a936405bacbe10aa78"
 dependencies = [
  "cfg-if",
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5040,7 +5040,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6775,7 +6775,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6834,7 +6834,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs 0.26.11",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -6855,7 +6855,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs 1.0.10",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -8567,7 +8567,7 @@ dependencies = [
  "syn 2.0.117",
  "toml 1.1.2+spec-1.1.0",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -8723,7 +8723,7 @@ dependencies = [
  "strata-ssz-tests",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -8790,7 +8790,7 @@ dependencies = [
  "strata-predicate",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -8847,7 +8847,7 @@ dependencies = [
  "strata-msg-fmt",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -9073,7 +9073,7 @@ dependencies = [
  "strata-l1-txfmt",
  "strata-merkle",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -9143,7 +9143,7 @@ dependencies = [
  "strata-identifiers",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -9165,7 +9165,7 @@ dependencies = [
  "strata-identifiers",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -9286,7 +9286,7 @@ dependencies = [
  "strata-predicate",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
  "zkaleido-logging",
 ]
 
@@ -9426,7 +9426,7 @@ dependencies = [
  "strata-identifiers",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
  "zeroize",
 ]
 
@@ -9754,7 +9754,7 @@ dependencies = [
  "strata-codec",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -9918,7 +9918,7 @@ dependencies = [
  "strata-ssz-tests",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -10089,7 +10089,7 @@ dependencies = [
  "strata-msg-fmt",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -10341,7 +10341,7 @@ dependencies = [
  "strata-snark-acct-types",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -10366,7 +10366,7 @@ dependencies = [
  "strata-snark-acct-types",
  "strata-ssz-tests",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -10442,7 +10442,7 @@ dependencies = [
  "strata-predicate",
  "strata-ssz-tests",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -10495,7 +10495,7 @@ dependencies = [
  "ssz_types",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.19.0",
  "zkaleido-sp1-groth16-verifier",
 ]
 
@@ -10728,7 +10728,7 @@ dependencies = [
  "strata-ssz-tests",
  "thiserror 2.0.20",
  "tree_hash",
- "tree_hash_derive",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -11182,7 +11182,7 @@ dependencies = [
  "getrandom 0.4.2",
  "once_cell",
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -11768,6 +11768,16 @@ dependencies = [
  "ssz",
  "ssz_primitives",
  "thiserror 2.0.20",
+]
+
+[[package]]
+name = "tree_hash_derive"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "darling 0.23.0",
+ "quote",
+ "syn 2.0.117",
 ]
 
 [[package]]
