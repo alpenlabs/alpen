@@ -163,7 +163,7 @@ strata-test-utils-l2 = { path = "crates/test-utils/l2" }
 strata-zkvm-hosts = { path = "crates/zkvm/hosts" }
 
 # strata-common
-strata-btc-types = { git = "https://github.com/alpenlabs/strata-common", tag = "v0.6.0" }
+strata-btc-types = { git = "https://github.com/alpenlabs/strata-common", tag = "v0.5.1" }
 strata-codec = { git = "https://github.com/alpenlabs/strata-common", features = [
   "derive",
 ], tag = "v0.6.0" }

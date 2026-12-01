@@ -113,8 +113,8 @@ dependencies = [
  "hex-conservative 0.2.2",
  "secp256k1",
  "serde",
- "ssz",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_types 0.19.0",
 ]
 
 [[package]]
@@ -744,7 +744,7 @@ dependencies = [
 name = "guest-sp1-checkpoint"
 version = "0.6.0"
 dependencies = [
- "ssz",
+ "ssz 0.19.0",
  "strata-ol-params",
  "strata-ol-state-types",
  "strata-proofimpl-checkpoint",
@@ -1622,6 +1622,14 @@ dependencies = [
 
 [[package]]
 name = "sizzle-parser"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
+name = "sizzle-parser"
 version = "0.19.0"
 source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.19.0#8d6b0e2694f43858dd039d36fb744dbb5f85f845"
 dependencies = [
@@ -1794,6 +1802,19 @@ dependencies = [
 
 [[package]]
 name = "ssz"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "hex",
+ "itertools 0.15.0",
+ "serde",
+ "smallvec",
+ "ssz_primitives 0.18.1",
+ "thiserror",
+]
+
+[[package]]
+name = "ssz"
 version = "0.19.0"
 source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.19.0#8d6b0e2694f43858dd039d36fb744dbb5f85f845"
 dependencies = [
@@ -1801,8 +1822,28 @@ dependencies = [
  "itertools 0.15.0",
  "serde",
  "smallvec",
- "ssz_primitives",
+ "ssz_primitives 0.19.0",
  "thiserror",
+]
+
+[[package]]
+name = "ssz_codegen"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "sizzle-parser 0.18.1",
+ "ssz 0.18.1",
+ "ssz_derive 0.18.1",
+ "ssz_primitives 0.18.1",
+ "ssz_types 0.18.1",
+ "syn 2.0.119",
+ "toml",
+ "tree_hash 0.18.1",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -1814,15 +1855,25 @@ dependencies = [
  "proc-macro2",
  "quote",
  "serde",
- "sizzle-parser",
- "ssz",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "sizzle-parser 0.19.0",
+ "ssz 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "syn 2.0.119",
  "toml",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
+]
+
+[[package]]
+name = "ssz_derive"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "darling",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1837,6 +1888,16 @@ dependencies = [
 
 [[package]]
 name = "ssz_primitives"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "hex",
+ "rand 0.8.7",
+ "ruint",
+]
+
+[[package]]
+name = "ssz_primitives"
 version = "0.19.0"
 source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.19.0#8d6b0e2694f43858dd039d36fb744dbb5f85f845"
 dependencies = [
@@ -1847,16 +1908,30 @@ dependencies = [
 
 [[package]]
 name = "ssz_types"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "itertools 0.15.0",
+ "serde",
+ "serde_derive",
+ "ssz 0.18.1",
+ "ssz_primitives 0.18.1",
+ "thiserror",
+ "tree_hash 0.18.1",
+]
+
+[[package]]
+name = "ssz_types"
 version = "0.19.0"
 source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.19.0#8d6b0e2694f43858dd039d36fb744dbb5f85f845"
 dependencies = [
  "itertools 0.15.0",
  "serde",
  "serde_derive",
- "ssz",
- "ssz_primitives",
+ "ssz 0.19.0",
+ "ssz_primitives 0.19.0",
  "thiserror",
- "tree_hash",
+ "tree_hash 0.19.0",
 ]
 
 [[package]]
@@ -1865,18 +1940,18 @@ version = "0.6.0"
 dependencies = [
  "digest 0.10.7",
  "sha2 0.10.9",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
- "strata-btc-types",
- "strata-codec",
- "strata-identifiers",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
+ "strata-btc-types 0.1.0",
+ "strata-codec 0.6.0",
+ "strata-identifiers 0.6.0",
  "strata-merkle",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -1889,12 +1964,12 @@ dependencies = [
  "bitcoin-bosd 0.14.0",
  "bitvec",
  "serde",
- "ssz",
- "ssz_derive",
- "strata-btc-types",
- "strata-codec",
+ "ssz 0.19.0",
+ "ssz_derive 0.19.0",
+ "strata-btc-types 0.6.0",
+ "strata-codec 0.6.0",
  "strata-crypto",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "thiserror",
 ]
 
@@ -1904,18 +1979,18 @@ version = "0.6.0"
 source = "git+https://github.com/alpenlabs/asm?tag=v0.6.1#71f92f1446a029c0d941d84158eccdeef89daffc"
 dependencies = [
  "serde",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "strata-asm-manifest-types",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-ol-logs",
  "strata-predicate",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -1924,14 +1999,14 @@ version = "0.6.0"
 source = "git+https://github.com/alpenlabs/asm?tag=v0.6.1#71f92f1446a029c0d941d84158eccdeef89daffc"
 dependencies = [
  "bitcoin",
- "ssz",
- "ssz_derive",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_types 0.19.0",
  "strata-asm-manifest-types",
  "strata-asm-state",
- "strata-btc-types",
+ "strata-btc-types 0.6.0",
  "strata-btc-verification",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-l1-txfmt",
  "strata-merkle",
  "strata-msg-fmt",
@@ -1947,9 +2022,9 @@ source = "git+https://github.com/alpenlabs/asm?tag=v0.6.1#71f92f1446a029c0d941d8
 dependencies = [
  "strata-asm-checkpoint-types",
  "strata-asm-common",
- "strata-codec",
+ "strata-codec 0.6.0",
  "strata-codec-utils",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-msg-fmt",
  "strata-predicate",
 ]
@@ -1960,18 +2035,18 @@ version = "0.6.0"
 source = "git+https://github.com/alpenlabs/asm?tag=v0.6.1#71f92f1446a029c0d941d84158eccdeef89daffc"
 dependencies = [
  "serde",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
- "strata-codec",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
+ "strata-codec 0.6.0",
  "strata-crypto",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-msg-fmt",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -1981,7 +2056,7 @@ source = "git+https://github.com/alpenlabs/asm?tag=v0.6.1#71f92f1446a029c0d941d8
 dependencies = [
  "strata-asm-checkpoint-types",
  "strata-asm-common",
- "strata-codec",
+ "strata-codec 0.6.0",
  "strata-codec-utils",
  "strata-l1-envelope-fmt",
  "strata-l1-txfmt",
@@ -1994,18 +2069,18 @@ version = "0.6.0"
 source = "git+https://github.com/alpenlabs/asm?tag=v0.6.1#71f92f1446a029c0d941d84158eccdeef89daffc"
 dependencies = [
  "serde",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "strata-asm-manifest-types",
  "strata-btc-verification",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-l1-txfmt",
  "strata-merkle",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2013,9 +2088,30 @@ name = "strata-bridge-params"
 version = "0.6.0"
 dependencies = [
  "serde",
- "ssz",
- "ssz_derive",
+ "ssz 0.19.0",
+ "ssz_derive 0.19.0",
  "thiserror",
+]
+
+[[package]]
+name = "strata-btc-types"
+version = "0.1.0"
+source = "git+https://github.com/alpenlabs/strata-common?tag=v0.5.1#b37657da6aa34586ba10c8d783b271308d3293f3"
+dependencies = [
+ "arbitrary",
+ "bitcoin",
+ "bitcoin-bosd 0.12.0",
+ "serde",
+ "ssz 0.18.1",
+ "ssz_codegen 0.18.1",
+ "ssz_derive 0.18.1",
+ "ssz_primitives 0.18.1",
+ "ssz_types 0.18.1",
+ "strata-codec 0.1.0",
+ "strata-identifiers 0.1.0",
+ "thiserror",
+ "tree_hash 0.18.1",
+ "tree_hash_derive 0.18.1",
 ]
 
 [[package]]
@@ -2027,16 +2123,16 @@ dependencies = [
  "bitcoin",
  "bitcoin-bosd 0.12.0",
  "serde",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
- "strata-codec",
- "strata-identifiers",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
+ "strata-codec 0.6.0",
+ "strata-identifiers 0.6.0",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2048,17 +2144,26 @@ dependencies = [
  "bitcoin",
  "serde",
  "sha2 0.10.9",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
- "strata-btc-types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
+ "strata-btc-types 0.6.0",
  "strata-crypto",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
+]
+
+[[package]]
+name = "strata-codec"
+version = "0.1.0"
+source = "git+https://github.com/alpenlabs/strata-common?tag=v0.5.1#b37657da6aa34586ba10c8d783b271308d3293f3"
+dependencies = [
+ "strata-codec-derive 0.1.0",
+ "thiserror",
 ]
 
 [[package]]
@@ -2066,8 +2171,17 @@ name = "strata-codec"
 version = "0.6.0"
 source = "git+https://github.com/alpenlabs/strata-common?tag=v0.6.0#80bf497552e631886aaa3f9c3326c4098266a975"
 dependencies = [
- "strata-codec-derive",
+ "strata-codec-derive 0.6.0",
  "thiserror",
+]
+
+[[package]]
+name = "strata-codec-derive"
+version = "0.1.0"
+source = "git+https://github.com/alpenlabs/strata-common?tag=v0.5.1#b37657da6aa34586ba10c8d783b271308d3293f3"
+dependencies = [
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2084,9 +2198,9 @@ name = "strata-codec-utils"
 version = "0.6.0"
 source = "git+https://github.com/alpenlabs/strata-common?tag=v0.6.0#80bf497552e631886aaa3f9c3326c4098266a975"
 dependencies = [
- "ssz",
- "ssz_derive",
- "strata-codec",
+ "ssz 0.19.0",
+ "ssz_derive 0.19.0",
+ "strata-codec 0.6.0",
 ]
 
 [[package]]
@@ -2101,15 +2215,15 @@ dependencies = [
  "secp256k1",
  "serde",
  "sha2 0.10.9",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
- "strata-identifiers",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
+ "strata-identifiers 0.6.0",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
  "zeroize",
 ]
 
@@ -2117,8 +2231,28 @@ dependencies = [
 name = "strata-da-framework"
 version = "0.6.0"
 dependencies = [
- "strata-codec",
+ "strata-codec 0.6.0",
  "thiserror",
+]
+
+[[package]]
+name = "strata-identifiers"
+version = "0.1.0"
+source = "git+https://github.com/alpenlabs/strata-common?tag=v0.5.1#b37657da6aa34586ba10c8d783b271308d3293f3"
+dependencies = [
+ "arbitrary",
+ "const-hex",
+ "hex",
+ "int-enum",
+ "serde",
+ "ssz 0.18.1",
+ "ssz_derive 0.18.1",
+ "ssz_primitives 0.18.1",
+ "ssz_types 0.18.1",
+ "strata-codec 0.1.0",
+ "thiserror",
+ "tree_hash 0.18.1",
+ "zeroize",
 ]
 
 [[package]]
@@ -2131,13 +2265,13 @@ dependencies = [
  "hex",
  "int-enum",
  "serde",
- "ssz",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
- "strata-codec",
+ "ssz 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
+ "strata-codec 0.6.0",
  "thiserror",
- "tree_hash",
+ "tree_hash 0.19.0",
  "zeroize",
 ]
 
@@ -2147,7 +2281,7 @@ version = "0.6.0"
 source = "git+https://github.com/alpenlabs/strata-common?tag=v0.6.0#80bf497552e631886aaa3f9c3326c4098266a975"
 dependencies = [
  "bitcoin",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-l1-txfmt",
  "thiserror",
  "tracing",
@@ -2172,15 +2306,15 @@ dependencies = [
  "digest 0.10.7",
  "serde",
  "sha2 0.10.9",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
- "strata-codec",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
+ "strata-codec 0.6.0",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2196,36 +2330,36 @@ name = "strata-ol-bridge-types"
 version = "0.6.0"
 dependencies = [
  "strata-asm-bridge-types",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
 ]
 
 [[package]]
 name = "strata-ol-chain-types-v1"
 version = "0.6.0"
 dependencies = [
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "strata-asm-common",
  "strata-crypto",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-ol-logs",
  "strata-ol-tx-types-v1",
  "strata-predicate",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
 name = "strata-ol-da-common"
 version = "0.6.0"
 dependencies = [
- "strata-codec",
+ "strata-codec 0.6.0",
  "strata-da-framework",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-ol-state-types",
  "strata-predicate",
  "thiserror",
@@ -2239,10 +2373,10 @@ dependencies = [
  "strata-acct-types",
  "strata-asm-common",
  "strata-asm-proto-checkpoint-txs",
- "strata-btc-types",
- "strata-codec",
+ "strata-btc-types 0.1.0",
+ "strata-codec 0.6.0",
  "strata-da-framework",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-l1-txfmt",
  "strata-ol-da-common",
  "strata-ol-state-types",
@@ -2256,25 +2390,25 @@ name = "strata-ol-logs"
 version = "0.6.0"
 source = "git+https://github.com/alpenlabs/strata-common?tag=v0.6.0#80bf497552e631886aaa3f9c3326c4098266a975"
 dependencies = [
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
- "strata-codec",
- "strata-identifiers",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
+ "strata-codec 0.6.0",
+ "strata-identifiers 0.6.0",
  "strata-msg-fmt",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
 name = "strata-ol-msg-types"
 version = "0.6.0"
 dependencies = [
- "strata-codec",
- "strata-identifiers",
+ "strata-codec 0.6.0",
+ "strata-identifiers 0.6.0",
  "strata-msg-fmt",
 ]
 
@@ -2284,11 +2418,11 @@ version = "0.6.0"
 dependencies = [
  "serde",
  "sha2 0.10.9",
- "ssz",
- "ssz_derive",
+ "ssz 0.19.0",
+ "ssz_derive 0.19.0",
  "strata-bridge-params",
- "strata-btc-types",
- "strata-identifiers",
+ "strata-btc-types 0.1.0",
+ "strata-identifiers 0.6.0",
  "strata-ol-state-types",
  "strata-predicate",
 ]
@@ -2299,8 +2433,8 @@ version = "0.6.0"
 dependencies = [
  "serde",
  "serde_bytes",
- "ssz",
- "strata-identifiers",
+ "ssz 0.19.0",
+ "strata-identifiers 0.6.0",
  "strata-ol-state-types",
  "strata-ol-state-types-v1",
  "thiserror",
@@ -2313,7 +2447,7 @@ dependencies = [
  "strata-acct-types",
  "strata-asm-checkpoint-types",
  "strata-da-framework",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-ol-da-common",
  "strata-ol-da-types-v1",
  "strata-ol-params",
@@ -2329,43 +2463,43 @@ dependencies = [
 name = "strata-ol-state-types"
 version = "0.6.0"
 dependencies = [
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "strata-acct-types",
  "strata-asm-manifest-types",
- "strata-codec",
- "strata-identifiers",
+ "strata-codec 0.6.0",
+ "strata-identifiers 0.6.0",
  "strata-predicate",
  "strata-snark-acct-types",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
 name = "strata-ol-state-types-v1"
 version = "0.6.0"
 dependencies = [
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "strata-acct-types",
  "strata-asm-manifest-types",
- "strata-codec",
+ "strata-codec 0.6.0",
  "strata-codec-utils",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-merkle",
  "strata-ol-params",
  "strata-ol-state-types",
  "strata-predicate",
  "strata-snark-acct-types",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2375,8 +2509,8 @@ dependencies = [
  "strata-acct-types",
  "strata-asm-common",
  "strata-asm-logs",
- "strata-codec",
- "strata-identifiers",
+ "strata-codec 0.6.0",
+ "strata-identifiers 0.6.0",
  "strata-ol-chain-types-v1",
  "strata-ol-da-common",
  "strata-ol-da-types-v1",
@@ -2396,8 +2530,8 @@ dependencies = [
  "strata-acct-types",
  "strata-asm-common",
  "strata-asm-logs",
- "strata-codec",
- "strata-identifiers",
+ "strata-codec 0.6.0",
+ "strata-identifiers 0.6.0",
  "strata-merkle",
  "strata-msg-fmt",
  "strata-ol-bridge-types",
@@ -2419,17 +2553,17 @@ name = "strata-ol-tx-types-v1"
 version = "0.6.0"
 dependencies = [
  "int-enum",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "strata-acct-types",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-ol-logs",
  "strata-predicate",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2441,14 +2575,14 @@ dependencies = [
  "k256 0.14.0",
  "serde",
  "signature 3.0.0",
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
  "zkaleido-sp1-groth16-verifier",
 ]
 
@@ -2457,8 +2591,8 @@ name = "strata-proofimpl-checkpoint"
 version = "0.6.0"
 dependencies = [
  "k256 0.14.0",
- "ssz",
- "ssz_primitives",
+ "ssz 0.19.0",
+ "ssz_primitives 0.19.0",
  "strata-asm-checkpoint-types",
  "strata-asm-manifest-types",
  "strata-crypto",
@@ -2477,7 +2611,7 @@ dependencies = [
 name = "strata-snark-acct-sys"
 version = "0.6.0"
 dependencies = [
- "ssz",
+ "ssz 0.19.0",
  "strata-acct-types",
  "strata-ol-state-types",
  "strata-predicate",
@@ -2489,17 +2623,17 @@ dependencies = [
 name = "strata-snark-acct-types"
 version = "0.6.0"
 dependencies = [
- "ssz",
- "ssz_codegen",
- "ssz_derive",
- "ssz_primitives",
- "ssz_types",
+ "ssz 0.19.0",
+ "ssz_codegen 0.19.0",
+ "ssz_derive 0.19.0",
+ "ssz_primitives 0.19.0",
+ "ssz_types 0.19.0",
  "strata-acct-types",
- "strata-identifiers",
+ "strata-identifiers 0.6.0",
  "strata-predicate",
  "thiserror",
- "tree_hash",
- "tree_hash_derive",
+ "tree_hash 0.19.0",
+ "tree_hash_derive 0.19.0",
 ]
 
 [[package]]
@@ -2673,15 +2807,38 @@ dependencies = [
 
 [[package]]
 name = "tree_hash"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "digest 0.10.7",
+ "sha2 0.10.9",
+ "smallvec",
+ "ssz 0.18.1",
+ "ssz_primitives 0.18.1",
+ "thiserror",
+]
+
+[[package]]
+name = "tree_hash"
 version = "0.19.0"
 source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.19.0#8d6b0e2694f43858dd039d36fb744dbb5f85f845"
 dependencies = [
  "digest 0.10.7",
  "sha2 0.10.9",
  "smallvec",
- "ssz",
- "ssz_primitives",
+ "ssz 0.19.0",
+ "ssz_primitives 0.19.0",
  "thiserror",
+]
+
+[[package]]
+name = "tree_hash_derive"
+version = "0.18.1"
+source = "git+https://github.com/alpenlabs/ssz-gen?tag=v0.18.1#3f9a465c5f7474d465ffab9f045fb247371428e9"
+dependencies = [
+ "darling",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2824,7 +2981,7 @@ dependencies = [
  "bincode",
  "borsh",
  "serde",
- "ssz",
+ "ssz 0.19.0",
  "thiserror",
 ]
 
