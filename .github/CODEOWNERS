@@ -24,49 +24,49 @@
 
 # Rust workspace domains
 # Core protocol rarely changes this repo but co-owns btcio and the proving infrastructure.
-/crates/btcio/ @storopoli @bewakes @irnb @prajwolrg
+/crates/btcio/ @storopoli @irnb @prajwolrg
 
-/crates/ol/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/acct-types/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/bridge-types/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/bridge-params/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/checkpoint-types/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/snark-*/ @storopoli @purusang @bewakes @krsnapaudel
+/crates/ol/ @storopoli @purusang
+/crates/acct-types/ @storopoli @purusang
+/crates/bridge-types/ @storopoli @purusang
+/crates/bridge-params/ @storopoli @purusang
+/crates/checkpoint-types/ @storopoli @purusang
+/crates/snark-*/ @storopoli @purusang
 
-/crates/chain-worker/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/consensus-logic/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/csm-*/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/node-context/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/config/ @storopoli @purusang @bewakes
+/crates/chain-worker/ @storopoli @purusang
+/crates/consensus-logic/ @storopoli @purusang
+/crates/csm-*/ @storopoli @purusang
+/crates/node-context/ @storopoli @purusang
+/crates/config/ @storopoli @purusang
 
-/crates/db/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/storage/ @storopoli @purusang @bewakes @krsnapaudel
-/crates/storage-common/ @storopoli @purusang @bewakes @krsnapaudel
+/crates/db/ @storopoli @purusang
+/crates/storage/ @storopoli @purusang
+/crates/storage-common/ @storopoli @purusang
 
-/crates/rpc/ @storopoli @bewakes @krsnapaudel
+/crates/rpc/ @storopoli
 /crates/proof-impl/ @purusang @storopoli @prajwolrg @irnb
-/crates/prover-core/ @prajwolrg @irnb @evgenyzdanovich @sapinb @storopoli @purusang
-/crates/zkvm/ @prajwolrg @irnb @evgenyzdanovich @sapinb @storopoli @purusang
-/crates/paas/ @prajwolrg @irnb @evgenyzdanovich @sapinb @storopoli @purusang
+/crates/prover-core/ @prajwolrg @irnb @sapinb @storopoli @purusang
+/crates/zkvm/ @prajwolrg @irnb @sapinb @storopoli @purusang
+/crates/paas/ @prajwolrg @irnb @sapinb @storopoli @purusang
 /provers/ @purusang @storopoli @prajwolrg @sapinb
 
 /crates/key-derivation/ @storopoli @prajwolrg
-/crates/primitives/ @storopoli @prajwolrg @bewakes
-/crates/da-framework/ @storopoli @purusang @prajwolrg @evgenyzdanovich @irnb
-/crates/test-utils/ @storopoli @purusang @bewakes @voidash
-/crates/strata-signer/ @purusang @storopoli @krsnapaudel
+/crates/primitives/ @storopoli @prajwolrg
+/crates/da-framework/ @storopoli @purusang @prajwolrg @irnb
+/crates/test-utils/ @storopoli @purusang @voidash
+/crates/strata-signer/ @purusang @storopoli
 
 # Binaries
-/bin/strata/ @storopoli @purusang @bewakes @krsnapaudel
-/bin/datatool/ @krsnapaudel @voidash @purusang @prajwolrg
-/bin/strata-dbtool/ @krsnapaudel @bewakes @storopoli
-/bin/strata-test-cli/ @krsnapaudel @voidash @storopoli @prajwolrg
+/bin/strata/ @storopoli @purusang
+/bin/datatool/ @voidash @purusang @prajwolrg
+/bin/strata-dbtool/ @storopoli
+/bin/strata-test-cli/ @voidash @storopoli @prajwolrg
 /bin/prover-perf/ @prajwolrg @purusang
-/bin/strata-signer/ @purusang @storopoli @krsnapaudel
+/bin/strata-signer/ @purusang @storopoli
 
 # Tests and benchmarks
-/functional-tests/ @storopoli @purusang @bewakes @voidash
-/benches/ @storopoli @krsnapaudel
+/functional-tests/ @storopoli @purusang @voidash
+/benches/ @storopoli
 
 # Dependency metadata overrides. Keep these after crate/bin rules.
 **/Cargo.toml @storopoli @purusang
