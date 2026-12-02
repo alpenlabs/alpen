@@ -15,7 +15,8 @@ just docker-seq-down
 CI tags images with the first seven characters of the commit. Release builds also
 publish `<release>-<commit7>` at the same digest, for example
 `public.ecr.aws/alpenlabs/strata:v0.6.0-81ea40e`. To backfill a release tag,
-run **CI — Build and Push Images** from `main` with `ref=refs/tags/<release>`.
+dispatch **CI — Build and Push Images** from the `<release>` tag (via
+**Use workflow from** in the UI, or `gh workflow run ci-build.yml --ref <release>`).
 
 ## Architecture
 
