@@ -117,7 +117,6 @@ pub(super) const PUBLIC_RPC_METHOD_TIERS: &[(&str, PublicRpcMethodTier)] = &[
     ("strata_protocolVersion", PublicRpcMethodTier::Standard),
     ("strata_getChainStatus", PublicRpcMethodTier::Standard),
     ("strata_getSpecStatus", PublicRpcMethodTier::Standard),
-    ("strata_getCheckpointInfo", PublicRpcMethodTier::Standard),
     (
         "strata_getAccountGenesisEpochCommitment",
         PublicRpcMethodTier::Standard,
@@ -142,6 +141,7 @@ pub(super) const PUBLIC_RPC_METHOD_TIERS: &[(&str, PublicRpcMethodTier)] = &[
         PublicRpcMethodTier::Standard,
     ),
     ("strata_getAccountEpochSummary", PublicRpcMethodTier::Heavy),
+    ("strata_getCheckpointInfo", PublicRpcMethodTier::Heavy),
     ("strata_getRejectedCheckpoints", PublicRpcMethodTier::Heavy),
     ("strata_getBlocksSummaries", PublicRpcMethodTier::Heavy),
     (
@@ -562,6 +562,10 @@ mod tests {
         const { assert!(PUBLIC_RPC_MAX_BATCH_WORK >= PUBLIC_RPC_MAX_BATCH_CALLS) };
         const { assert!(PUBLIC_RPC_MAX_REQUEST_BODY_SIZE > 0) };
         const { assert!(PUBLIC_RPC_MAX_RESPONSE_BODY_SIZE >= PUBLIC_RPC_MAX_REQUEST_BODY_SIZE) };
+        assert_eq!(
+            classify_public_rpc_method("strata_getCheckpointInfo"),
+            Some(PublicRpcMethodTier::Heavy)
+        );
     }
 
     #[tokio::test]
