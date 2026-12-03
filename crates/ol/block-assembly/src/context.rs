@@ -1,5 +1,6 @@
 //! Block assembly context traits and implementation.
 
+use std::error::Error;
 use std::fmt::{self, Debug, Display};
 use std::sync::Arc;
 
@@ -20,11 +21,39 @@ use strata_ol_state_provider::StateProvider;
 use strata_ol_state_support_types::IComputeStateRootWithWrites;
 use strata_ol_state_types::{IStateAccessor, IStateAccessorMut};
 use strata_ol_state_types_v1::{IStateBatchApplicable, OLAccountStateV1};
+use strata_predicate::PredicateKey;
 use strata_snark_acct_types::LedgerRefProofs;
 use strata_storage::NodeStorage;
 use tracing::debug;
 
 use crate::{BlockAssemblyError, BlockAssemblyResult, MempoolProvider};
+
+/// Resolves the active sequencer predicate used to verify OL block proposals.
+#[async_trait]
+pub trait SequencerPredicateProvider: Debug + Send + Sync + 'static {
+    /// Returns the currently active sequencer predicate.
+    async fn sequencer_predicate(&self) -> Result<PredicateKey, Box<dyn Error + Send + Sync>>;
+}
+
+/// Static sequencer predicate provider for tests and fixed-key configurations.
+#[derive(Debug, Clone)]
+pub struct StaticSequencerPredicateProvider {
+    predicate: PredicateKey,
+}
+
+impl StaticSequencerPredicateProvider {
+    /// Creates a provider that always returns `predicate`.
+    pub fn new(predicate: PredicateKey) -> Self {
+        Self { predicate }
+    }
+}
+
+#[async_trait]
+impl SequencerPredicateProvider for StaticSequencerPredicateProvider {
+    async fn sequencer_predicate(&self) -> Result<PredicateKey, Box<dyn Error + Send + Sync>> {
+        Ok(self.predicate.clone())
+    }
+}
 
 /// State capabilities required by block assembly.
 pub trait BlockAssemblyStateAccess:

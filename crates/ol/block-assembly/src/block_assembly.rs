@@ -213,6 +213,7 @@ fn block_assembly_error_to_mempool_reason(err: &BlockAssemblyError) -> MempoolTx
         | BlockAssemblyError::DaAccumulation(_)
         | BlockAssemblyError::InvalidRange { .. }
         | BlockAssemblyError::InvalidSignature(_)
+        | BlockAssemblyError::SequencerPredicate(_)
         | BlockAssemblyError::Mempool(_)
         | BlockAssemblyError::StateProvider(_)
         | BlockAssemblyError::NoPendingTemplateForParent(_)

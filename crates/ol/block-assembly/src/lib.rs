@@ -22,7 +22,7 @@ mod types;
 pub use builder::BlockasmBuilder;
 pub use context::{
     AccumulatorProofGenerator, BlockAssemblyAnchorContext, BlockAssemblyContext,
-    BlockAssemblyStateAccess,
+    BlockAssemblyStateAccess, SequencerPredicateProvider, StaticSequencerPredicateProvider,
 };
 pub use epoch_sealing::{CadencePolicy, EpochSealingPolicy, FixedSlotSealing, LimitAwareSealing};
 pub use error::BlockAssemblyError;

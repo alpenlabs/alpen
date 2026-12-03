@@ -55,13 +55,12 @@ impl FcmServiceHandle {
 }
 
 pub async fn start_fcm_service<C: FcmContext>(
-    sequencer_predicate: PredicateKey,
     fcm_ctx: Arc<C>,
     checkpoint_state_rx: watch::Receiver<CheckpointState>,
     texec: Arc<TaskExecutor>,
 ) -> anyhow::Result<FcmServiceHandle> {
     // initialize fcm state
-    let fcm_state = init_fcm_service_state(sequencer_predicate, fcm_ctx).await?;
+    let fcm_state = init_fcm_service_state(fcm_ctx).await?;
 
     let (fcm_tx, fcm_rx) = mpsc_channel::<ForkChoiceMessage>(64);
     let fcm_input = FcmInput::new(fcm_rx, checkpoint_state_rx);
@@ -438,10 +437,10 @@ async fn handle_new_block<C: FcmContext>(
     let blkid = &bundle.header().compute_blkid();
     info!(%blkid, %slot, "handling new block");
 
-    // First, decide if the block seems correctly signed and we haven't
-    // already marked it as invalid.
-    if let Err(err) = check_ol_block_proposal_valid(blkid, bundle, fcm_state.sequencer_predicate())
-    {
+    // First, decide if the block seems correctly signed against the currently
+    // active sequencer predicate.
+    let sequencer_predicate = fcm_state.ctx().sequencer_predicate().await?;
+    if let Err(err) = check_ol_block_proposal_valid(blkid, bundle, &sequencer_predicate) {
         warn!(%err, "rejecting block");
         return Ok(false);
     }
@@ -831,6 +830,7 @@ mod tests {
 
     use anyhow::anyhow;
     use async_trait::async_trait;
+    use bitcoin::secp256k1::{Keypair, XOnlyPublicKey, SECP256K1};
     use strata_asm_common::AsmManifest;
     use strata_db_store_sled::test_utils::get_test_sled_backend;
     use strata_db_types::{ol_block::BlockStatus, DbResult};
@@ -1015,6 +1015,7 @@ mod tests {
         /// any. Execution of a later block fails as the chain worker's does
         /// when the parent was never executed.
         upgrade_required_at: Mutex<Option<Slot>>,
+        sequencer_predicate: Mutex<Option<PredicateKey>>,
     }
 
     impl StubFcmContext {
@@ -1034,7 +1035,17 @@ mod tests {
                 published_statuses: Mutex::new(Vec::new()),
                 startup_mmr_reconcile_targets: Mutex::new(Vec::new()),
                 upgrade_required_at: Mutex::new(None),
+                sequencer_predicate: Mutex::new(Some(PredicateKey::always_accept())),
             }
+        }
+
+        fn with_sequencer_predicate(self, predicate: PredicateKey) -> Self {
+            *self.sequencer_predicate.lock().unwrap() = Some(predicate);
+            self
+        }
+
+        fn set_sequencer_predicate(&self, predicate: Option<PredicateKey>) {
+            *self.sequencer_predicate.lock().unwrap() = predicate;
         }
 
         fn storage(&self) -> &StubFcmStorage {
@@ -1362,9 +1373,18 @@ mod tests {
         }
     }
 
+    #[async_trait]
     impl FcmContext for StubFcmContext {
         fn publish_sync_status(&self, status: OLSyncStatus) {
             self.published_statuses.lock().unwrap().push(status);
+        }
+
+        async fn sequencer_predicate(&self) -> anyhow::Result<PredicateKey> {
+            self.sequencer_predicate
+                .lock()
+                .unwrap()
+                .clone()
+                .ok_or_else(|| anyhow!("canonical ASM sequencer predicate unavailable"))
         }
     }
 
@@ -1432,11 +1452,7 @@ mod tests {
                 latest_completed_epoch,
                 Vec::new(),
             );
-            Ok(FcmServiceState::new(
-                self.ctx.clone(),
-                PredicateKey::always_accept(),
-                inner,
-            ))
+            Ok(FcmServiceState::new(self.ctx.clone(), inner))
         }
 
         async fn fcm_state_at(
@@ -1801,7 +1817,7 @@ mod tests {
             genesis_epoch,
             Vec::new(),
         );
-        let mut fcm_state = FcmServiceState::new(ctx.clone(), PredicateKey::always_accept(), inner);
+        let mut fcm_state = FcmServiceState::new(ctx.clone(), inner);
 
         handle_new_state_update(&mut fcm_state).await?;
 
@@ -1835,7 +1851,7 @@ mod tests {
             pending_epoch,
             Vec::new(),
         );
-        let mut fcm_state = FcmServiceState::new(ctx.clone(), PredicateKey::always_accept(), inner);
+        let mut fcm_state = FcmServiceState::new(ctx.clone(), inner);
         assert!(fcm_state.record_observed_finalized_epoch(pending_epoch));
 
         handle_new_state_update(&mut fcm_state).await?;
@@ -2436,8 +2452,7 @@ mod tests {
             .replace_canonical_suffix_from(1, vec![canonical_1.blkid(), canonical_2.blkid()])
             .await?;
 
-        let mut fcm_state =
-            init_fcm_service_state(PredicateKey::always_accept(), fixture.ctx).await?;
+        let mut fcm_state = init_fcm_service_state(fixture.ctx).await?;
         <FcmService<StubFcmContext> as AsyncService>::on_launch(&mut fcm_state).await?;
         assert_eq!(
             *fcm_state.ctx().accepted_blocks.lock().unwrap(),
@@ -2471,8 +2486,7 @@ mod tests {
         assert_eq!(terminal.block.header().epoch(), 1);
         assert_eq!(terminal.state.chainstate().cur_epoch(), 2);
 
-        let fcm_state =
-            init_fcm_service_state(PredicateKey::always_accept(), fixture.ctx.clone()).await?;
+        let fcm_state = init_fcm_service_state(fixture.ctx.clone()).await?;
 
         assert_eq!(fcm_state.cur_best_block(), terminal.commitment());
         let reconcile_targets = fixture.ctx.startup_mmr_reconcile_targets();
@@ -2524,7 +2538,7 @@ mod tests {
         assert_eq!(ctx.storage().get_ol_block(terminal.blkid()).await?, None);
         assert_eq!(ctx.storage().get_ol_header(chain.x4.blkid()).await?, None);
 
-        let fcm_state = init_fcm_service_state(PredicateKey::always_accept(), ctx.clone()).await?;
+        let fcm_state = init_fcm_service_state(ctx.clone()).await?;
 
         assert_eq!(fcm_state.cur_best_block(), terminal.commitment());
         let reconcile_targets = ctx.startup_mmr_reconcile_targets();
@@ -2695,8 +2709,7 @@ mod tests {
         }
         ctx.storage().seed_canonical_genesis(genesis_blkid);
 
-        let mut fcm_state =
-            init_fcm_service_state(PredicateKey::always_accept(), ctx.clone()).await?;
+        let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
 
         <FcmService<StubFcmContext> as AsyncService>::on_launch(&mut fcm_state).await?;
 
@@ -2761,8 +2774,7 @@ mod tests {
         }
         ctx.storage().seed_canonical_genesis(genesis_blkid);
 
-        let mut fcm_state =
-            init_fcm_service_state(PredicateKey::always_accept(), ctx.clone()).await?;
+        let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
 
         <FcmService<StubFcmContext> as AsyncService>::on_launch(&mut fcm_state).await?;
 
@@ -2909,7 +2921,7 @@ mod tests {
             .await;
         ctx.storage().seed_canonical_genesis(genesis_blkid);
 
-        let mut fcm_state = init_fcm_service_state(PredicateKey::always_accept(), ctx.clone())
+        let mut fcm_state = init_fcm_service_state(ctx.clone())
             .await
             .expect("FCM state initializes from stub context");
         assert_eq!(fcm_state.take_startup_replay_candidates(), vec![blkid]);
@@ -2969,7 +2981,7 @@ mod tests {
                 .put_toplevel_ol_state(terminal, make_genesis_state().into_container())
                 .await;
         }
-        let state = init_fcm_service_state(PredicateKey::always_accept(), ctx.clone()).await?;
+        let state = init_fcm_service_state(ctx.clone()).await?;
         Ok((ctx, state, terminal))
     }
 
@@ -3023,7 +3035,7 @@ mod tests {
         ctx.storage()
             .set_block_status(*terminal.blkid(), BlockStatus::Valid)
             .await?;
-        let mut state = init_fcm_service_state(PredicateKey::always_accept(), ctx.clone()).await?;
+        let mut state = init_fcm_service_state(ctx.clone()).await?;
 
         // Startup recovers the already-valid terminal without executing a new block.
         <FcmService<StubFcmContext> as AsyncService>::on_launch(&mut state).await?;
@@ -3048,7 +3060,7 @@ mod tests {
         ctx.storage()
             .set_block_status(*child_commitment.blkid(), BlockStatus::Unchecked)
             .await?;
-        let mut state = init_fcm_service_state(PredicateKey::always_accept(), ctx.clone()).await?;
+        let mut state = init_fcm_service_state(ctx.clone()).await?;
 
         let err = <FcmService<StubFcmContext> as AsyncService>::on_launch(&mut state)
             .await
@@ -3111,7 +3123,8 @@ mod tests {
             StubFcmContext::new()
                 .await
                 .with_last_finalized_epoch(Some(genesis_epoch))
-                .with_last_confirmed_epoch(Some(genesis_epoch)),
+                .with_last_confirmed_epoch(Some(genesis_epoch))
+                .with_sequencer_predicate(schnorr_predicate(&pk)),
         );
 
         let block = make_storage_block(1, genesis_blkid);
@@ -3132,7 +3145,7 @@ mod tests {
         ctx.storage().set_block_high_watermark(block_commitment);
         ctx.storage().seed_canonical_genesis(genesis_blkid);
 
-        let mut fcm_state = init_fcm_service_state(schnorr_predicate(&pk), ctx.clone()).await?;
+        let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
         assert_eq!(fcm_state.take_startup_replay_candidates(), vec![blkid]);
 
         process_fc_message(&ForkChoiceMessage::NewBlock(blkid), &mut fcm_state).await?;
@@ -3200,8 +3213,7 @@ mod tests {
 
         // Process both blocks at startup replay and again after a restart.
         for _ in 0..2 {
-            let mut fcm_state =
-                init_fcm_service_state(PredicateKey::always_accept(), ctx.clone()).await?;
+            let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
             assert_eq!(
                 fcm_state.take_startup_replay_candidates(),
                 vec![blkid1, blkid2]
@@ -3225,8 +3237,7 @@ mod tests {
 
         // An upgraded binary executes both on its startup replay.
         ctx.upgrade();
-        let mut fcm_state =
-            init_fcm_service_state(PredicateKey::always_accept(), ctx.clone()).await?;
+        let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
         <FcmService<StubFcmContext> as AsyncService>::on_launch(&mut fcm_state).await?;
 
         assert_eq!(ctx.executed_blocks(), vec![commitment1, commitment2]);
@@ -3251,7 +3262,8 @@ mod tests {
             StubFcmContext::new()
                 .await
                 .with_last_finalized_epoch(Some(genesis_epoch))
-                .with_last_confirmed_epoch(Some(genesis_epoch)),
+                .with_last_confirmed_epoch(Some(genesis_epoch))
+                .with_sequencer_predicate(schnorr_predicate(&pk)),
         );
 
         let block = make_terminal_storage_block(1, genesis_blkid);
@@ -3269,7 +3281,7 @@ mod tests {
         ctx.storage().set_block_high_watermark(block_commitment);
         ctx.storage().seed_canonical_genesis(genesis_blkid);
 
-        let mut fcm_state = init_fcm_service_state(schnorr_predicate(&pk), ctx.clone()).await?;
+        let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
 
         process_fc_message(&ForkChoiceMessage::NewBlock(blkid), &mut fcm_state).await?;
 
@@ -3299,7 +3311,8 @@ mod tests {
             StubFcmContext::new()
                 .await
                 .with_last_finalized_epoch(Some(genesis_epoch))
-                .with_last_confirmed_epoch(Some(genesis_epoch)),
+                .with_last_confirmed_epoch(Some(genesis_epoch))
+                .with_sequencer_predicate(schnorr_predicate(&pk)),
         );
 
         // An accepted canonical block holds the high-watermark at slot 1...
@@ -3332,7 +3345,7 @@ mod tests {
         ctx.storage().set_block_high_watermark(canonical_commitment);
         ctx.storage().seed_canonical_genesis(genesis_blkid);
 
-        let mut fcm_state = init_fcm_service_state(schnorr_predicate(&pk), ctx.clone()).await?;
+        let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
 
         process_fc_message(&ForkChoiceMessage::NewBlock(fork_blkid), &mut fcm_state).await?;
 
@@ -3367,7 +3380,8 @@ mod tests {
             StubFcmContext::new()
                 .await
                 .with_last_finalized_epoch(Some(genesis_epoch))
-                .with_last_confirmed_epoch(Some(genesis_epoch)),
+                .with_last_confirmed_epoch(Some(genesis_epoch))
+                .with_sequencer_predicate(schnorr_predicate(&pk)),
         );
 
         // An accepted canonical block holds the high-watermark at slot 1...
@@ -3399,7 +3413,7 @@ mod tests {
         ctx.storage().set_block_high_watermark(canonical_commitment);
         ctx.storage().seed_canonical_genesis(genesis_blkid);
 
-        let mut fcm_state = init_fcm_service_state(schnorr_predicate(&pk), ctx.clone()).await?;
+        let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
 
         process_fc_message(&ForkChoiceMessage::NewBlock(fork_blkid), &mut fcm_state).await?;
 
@@ -3496,5 +3510,139 @@ mod tests {
             .expect_err("slot-0 proposals should be rejected");
 
         assert!(matches!(err, Error::UnexpectedGenesisBlock(_)));
+    }
+
+    fn sign_executed_block(block: &OLBlockV1, sk: &Buf32) -> OLBlockV1 {
+        let signature = sign_block(block, sk);
+        let signed_header = SignedOLBlockHeaderV1::new(block.header().clone(), signature);
+        OLBlockV1::new(signed_header, block.body().clone())
+    }
+
+    fn keypair_from_seed(seed: u8) -> (Buf32, Buf32) {
+        let sk = [seed; 32];
+        let kp = Keypair::from_seckey_slice(SECP256K1, &sk).expect("test: valid secret key");
+        let (xonly, _) = XOnlyPublicKey::from_keypair(&kp);
+        (Buf32::from(sk), Buf32::from(xonly.serialize()))
+    }
+
+    #[tokio::test]
+    async fn process_fc_message_tracks_rotated_sequencer_predicate() -> anyhow::Result<()> {
+        let (old_sk, old_pk) = test_schnorr_keypair();
+        let (new_sk, new_pk) = keypair_from_seed(0x22);
+        assert_ne!(old_pk, new_pk);
+
+        let chain = LinearChain::new();
+        let genesis = chain.genesis.block.clone();
+        let genesis_blkid = genesis.header().compute_blkid();
+        let genesis_epoch = EpochCommitment::new(0, genesis.header().slot(), genesis_blkid);
+        let ctx = Arc::new(
+            StubFcmContext::new()
+                .await
+                .with_last_finalized_epoch(Some(genesis_epoch))
+                .with_last_confirmed_epoch(Some(genesis_epoch))
+                .with_sequencer_predicate(schnorr_predicate(&old_pk)),
+        );
+        ctx.storage()
+            .put_executed_block(genesis, chain.genesis.state.clone(), BlockStatus::Valid)
+            .await;
+        ctx.storage().seed_canonical_genesis(genesis_blkid);
+
+        let mut fcm_state = init_fcm_service_state(ctx.clone()).await?;
+
+        // Before rotation: block signed with the initial key is accepted.
+        let block1 = sign_executed_block(&chain.x1.block, &old_sk);
+        let blkid1 = block1.header().compute_blkid();
+        let commitment1 = OLBlockCommitment::new(block1.header().slot(), blkid1);
+        ctx.storage().put_ol_block(block1).await;
+        ctx.storage()
+            .set_block_status(blkid1, BlockStatus::Unchecked)
+            .await?;
+        ctx.storage()
+            .put_toplevel_ol_state(commitment1, chain.x1.state.clone())
+            .await;
+        ctx.storage().set_block_high_watermark(commitment1);
+
+        process_fc_message(&ForkChoiceMessage::NewBlock(blkid1), &mut fcm_state).await?;
+        assert_eq!(fcm_state.cur_best_block(), commitment1);
+        assert_eq!(
+            ctx.storage().get_block_status(blkid1).await?,
+            Some(BlockStatus::Valid)
+        );
+
+        // Rotate the active sequencer predicate to the new key.
+        ctx.set_sequencer_predicate(Some(schnorr_predicate(&new_pk)));
+
+        // A proposal signed by the retired key must be rejected and clear its high-watermark.
+        let mut stale_header = chain.x2.block.header().clone();
+        stale_header.timestamp += 1;
+        let stale_unsigned = OLBlockV1::new(
+            SignedOLBlockHeaderV1::new(stale_header, Buf64::zero()),
+            chain.x2.block.body().clone(),
+        );
+        let stale_block2 = sign_executed_block(&stale_unsigned, &old_sk);
+        let stale_blkid2 = stale_block2.header().compute_blkid();
+        let stale_commitment2 = OLBlockCommitment::new(stale_block2.header().slot(), stale_blkid2);
+        ctx.storage().put_ol_block(stale_block2).await;
+        ctx.storage()
+            .set_block_status(stale_blkid2, BlockStatus::Unchecked)
+            .await?;
+        ctx.storage().set_block_high_watermark(stale_commitment2);
+
+        process_fc_message(&ForkChoiceMessage::NewBlock(stale_blkid2), &mut fcm_state).await?;
+        assert_eq!(
+            ctx.storage().get_block_status(stale_blkid2).await?,
+            Some(BlockStatus::Invalid)
+        );
+        assert_eq!(ctx.storage().block_high_watermark(), None);
+        assert_eq!(fcm_state.cur_best_block(), commitment1);
+
+        // Predicate resolution failure fails closed without crashing FCM.
+        ctx.set_sequencer_predicate(None);
+        let mut unavail_header = chain.x2.block.header().clone();
+        unavail_header.timestamp += 2;
+        let unavail_unsigned = OLBlockV1::new(
+            SignedOLBlockHeaderV1::new(unavail_header, Buf64::zero()),
+            chain.x2.block.body().clone(),
+        );
+        let unavail_block2 = sign_executed_block(&unavail_unsigned, &new_sk);
+        let unavail_blkid2 = unavail_block2.header().compute_blkid();
+        let unavail_commitment2 =
+            OLBlockCommitment::new(unavail_block2.header().slot(), unavail_blkid2);
+        ctx.storage().put_ol_block(unavail_block2).await;
+        ctx.storage()
+            .set_block_status(unavail_blkid2, BlockStatus::Unchecked)
+            .await?;
+        ctx.storage().set_block_high_watermark(unavail_commitment2);
+
+        process_fc_message(&ForkChoiceMessage::NewBlock(unavail_blkid2), &mut fcm_state).await?;
+        assert_eq!(
+            ctx.storage().get_block_status(unavail_blkid2).await?,
+            Some(BlockStatus::Invalid)
+        );
+        assert_eq!(ctx.storage().block_high_watermark(), None);
+        assert_eq!(fcm_state.cur_best_block(), commitment1);
+
+        // Once the new predicate resolves, a proposal signed by the new key extends the chain.
+        ctx.set_sequencer_predicate(Some(schnorr_predicate(&new_pk)));
+        let valid_block2 = sign_executed_block(&chain.x2.block, &new_sk);
+        let valid_blkid2 = valid_block2.header().compute_blkid();
+        let valid_commitment2 = OLBlockCommitment::new(valid_block2.header().slot(), valid_blkid2);
+        ctx.storage().put_ol_block(valid_block2).await;
+        ctx.storage()
+            .set_block_status(valid_blkid2, BlockStatus::Unchecked)
+            .await?;
+        ctx.storage()
+            .put_toplevel_ol_state(valid_commitment2, chain.x2.state.clone())
+            .await;
+        ctx.storage().set_block_high_watermark(valid_commitment2);
+
+        process_fc_message(&ForkChoiceMessage::NewBlock(valid_blkid2), &mut fcm_state).await?;
+        assert_eq!(
+            ctx.storage().get_block_status(valid_blkid2).await?,
+            Some(BlockStatus::Valid)
+        );
+        assert_eq!(fcm_state.cur_best_block(), valid_commitment2);
+
+        Ok(())
     }
 }
