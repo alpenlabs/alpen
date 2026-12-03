@@ -34,7 +34,6 @@ use crate::{
 
 mod args;
 mod bootstrap;
-#[cfg(feature = "sequencer")]
 mod checkpoint_auth;
 mod config;
 mod context;

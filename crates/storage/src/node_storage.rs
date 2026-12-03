@@ -249,6 +249,58 @@ impl NodeStorage {
         Ok(None)
     }
 
+    /// Returns the latest persisted anchor state on the canonical L1 chain.
+    ///
+    /// Unlike [`Self::fetch_canonical_asm_state_async`], this does not require
+    /// ASM logs, so it includes the genesis anchor. It returns [`None`] when no
+    /// canonical snapshot is available, including when no canonical L1 index exists.
+    /// It never treats the most recent orphan as canonical.
+    pub async fn fetch_canonical_asm_anchor_state_async(
+        &self,
+    ) -> DbResult<Option<(L1BlockCommitment, AnchorState)>> {
+        let Some((recent_block, recent_state)) = self
+            .asm_state_manager
+            .fetch_most_recent_anchor_state_async()
+            .await?
+        else {
+            return Ok(None);
+        };
+
+        if self
+            .l1_block_manager
+            .get_canonical_blockid_at_height_uncached_async(recent_block.height())
+            .await?
+            == Some(*recent_block.blkid())
+        {
+            return Ok(Some((recent_block, recent_state)));
+        }
+
+        let Some((tip_height, _)) = self
+            .l1_block_manager
+            .get_canonical_chain_tip_async()
+            .await?
+        else {
+            return Ok(None);
+        };
+        let search_tip = tip_height.min(recent_block.height());
+        for height in (0..=search_tip).rev() {
+            let Some(blockid) = self
+                .l1_block_manager
+                .get_canonical_blockid_at_height_uncached_async(height)
+                .await?
+            else {
+                continue;
+            };
+            let block = L1BlockCommitment::new(height, blockid);
+            if let Some(state) = self.asm_state_manager.get_anchor_state_async(block).await? {
+                return Ok(Some((block, state)));
+            }
+        }
+
+        warn!(%recent_block, tip_height, "ASM has anchor states but none on the canonical chain");
+        Ok(None)
+    }
+
     /// Returns the latest persisted ASM state on the canonical L1 chain, or
     /// [`None`] if there is none. May lag the L1 canonical tip when ASM is behind.
     pub async fn fetch_canonical_asm_state_async(
@@ -398,6 +450,16 @@ mod tests {
         }
     }
 
+    async fn extend_canonical_async(storage: &NodeStorage, up_to: u32) {
+        for height in 1..=up_to {
+            storage
+                .l1()
+                .extend_canonical_chain_async(&blkid(height as u8), height)
+                .await
+                .expect("test: extend canonical chain");
+        }
+    }
+
     #[test]
     fn canonical_anchor_resolution_includes_genesis_without_logs() {
         let storage = setup();
@@ -469,6 +531,65 @@ mod tests {
         extend_canonical(&storage, 10);
         assert!(storage
             .fetch_canonical_asm_anchor_state_blocking()
+            .unwrap()
+            .is_none());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn canonical_anchor_resolution_async_includes_genesis_and_skips_orphans() {
+        let storage = setup();
+        extend_canonical_async(&storage, 10).await;
+        let genesis = L1BlockCommitment::new(10, blkid(10));
+        let anchor = make_test_asm_state().state().clone();
+        storage
+            .asm()
+            .put_anchor_state_blocking(genesis, anchor.clone())
+            .unwrap();
+
+        assert_eq!(
+            storage
+                .fetch_canonical_asm_anchor_state_async()
+                .await
+                .unwrap(),
+            Some((genesis, anchor.clone()))
+        );
+
+        for orphan in [
+            L1BlockCommitment::new(12, blkid(99)),
+            L1BlockCommitment::new(10, blkid(200)),
+        ] {
+            storage
+                .asm()
+                .put_anchor_state_blocking(orphan, anchor.clone())
+                .unwrap();
+            assert_eq!(
+                storage
+                    .fetch_canonical_asm_anchor_state_async()
+                    .await
+                    .unwrap(),
+                Some((genesis, anchor.clone()))
+            );
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn canonical_anchor_resolution_async_requires_a_canonical_snapshot() {
+        let storage = setup();
+        let anchor = make_test_asm_state().state().clone();
+        let orphan = L1BlockCommitment::new(12, blkid(99));
+        storage
+            .asm()
+            .put_anchor_state_blocking(orphan, anchor)
+            .unwrap();
+        assert!(storage
+            .fetch_canonical_asm_anchor_state_async()
+            .await
+            .unwrap()
+            .is_none());
+        extend_canonical_async(&storage, 10).await;
+        assert!(storage
+            .fetch_canonical_asm_anchor_state_async()
+            .await
             .unwrap()
             .is_none());
     }

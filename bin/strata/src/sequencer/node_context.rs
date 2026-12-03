@@ -284,6 +284,7 @@ mod tests {
     use strata_identifiers::{Buf32, Buf64, L1BlockCommitment};
     use strata_ol_block_assembly::{
         BlockCompletionData, BlockasmBuilder, FixedSlotSealing, LimitAwareSealing,
+        StaticSequencerPredicateProvider,
         test_utils::{MockMempoolProvider, TestStorageFixtureBuilder},
     };
     use strata_ol_chain_types_v1::{OLBlockHeaderV1, OLBlockV1, SignedOLBlockHeaderV1};
@@ -323,7 +324,9 @@ mod tests {
             LimitAwareSealing::new(FixedSlotSealing::new(10)),
             state_provider,
             SequencerConfig::default(),
-            PredicateKey::always_accept(),
+            Arc::new(StaticSequencerPredicateProvider::new(
+                PredicateKey::always_accept(),
+            )),
             0,
         )
         .launch(&executor)

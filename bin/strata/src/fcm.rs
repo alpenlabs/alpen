@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use async_trait::async_trait;
 use strata_chain_worker::ChainWorkerHandle;
 use strata_consensus_logic::{
@@ -22,13 +22,15 @@ use strata_ol_block_ancestry_provider::{BlockAncestryError, BlockAncestryProvide
 use strata_ol_chain_types_v1::{OLBlockHeaderV1, OLBlockV1};
 use strata_ol_params::OLParams;
 use strata_ol_state_container::OLStateContainer;
-use strata_predicate::{PredicateKey, PredicateTypeId};
+use strata_predicate::PredicateKey;
 use strata_primitives::{EpochCommitment, OLBlockCommitment, OLBlockId};
 use strata_service::ServiceMonitor;
 use strata_status::{OLSyncStatus, OLSyncStatusUpdate, StatusChannel};
 use strata_storage::NodeStorage;
 
-use crate::ol_mmr_reconcile_ctx::StrataMmrReconcileCtx;
+use crate::{
+    checkpoint_auth::CheckpointSequencerKeyProvider, ol_mmr_reconcile_ctx::StrataMmrReconcileCtx,
+};
 
 struct StrataFcmContext {
     storage: Arc<NodeStorage>,
@@ -37,6 +39,7 @@ struct StrataFcmContext {
     chain_worker: Arc<ChainWorkerHandle>,
     csm_monitor: Arc<ServiceMonitor<CsmWorkerStatus>>,
     status_channel: Arc<StatusChannel>,
+    sequencer_key_provider: CheckpointSequencerKeyProvider,
 }
 
 impl StrataFcmContext {
@@ -47,6 +50,8 @@ impl StrataFcmContext {
         csm_monitor: Arc<ServiceMonitor<CsmWorkerStatus>>,
         status_channel: Arc<StatusChannel>,
     ) -> Self {
+        let sequencer_key_provider =
+            CheckpointSequencerKeyProvider::new(storage.clone(), ol_params.genesis_l1_block());
         Self {
             block_ancestry_provider: BlockAncestryProvider::new(storage.ol_block().clone()),
             storage,
@@ -54,6 +59,7 @@ impl StrataFcmContext {
             chain_worker,
             csm_monitor,
             status_channel,
+            sequencer_key_provider,
         }
     }
 }
@@ -208,10 +214,18 @@ impl FcmStartupReconciler for StrataFcmContext {
     }
 }
 
+#[async_trait]
 impl FcmContext for StrataFcmContext {
     fn publish_sync_status(&self, status: OLSyncStatus) {
         self.status_channel
             .update_ol_sync_status(OLSyncStatusUpdate::new(status));
+    }
+
+    async fn sequencer_predicate(&self) -> Result<PredicateKey> {
+        self.sequencer_key_provider
+            .resolve_sequencer_predicate_async()
+            .await
+            .map_err(Into::into)
     }
 }
 
@@ -222,17 +236,6 @@ pub(crate) fn start(
     csm_monitor: Arc<ServiceMonitor<CsmWorkerStatus>>,
 ) -> Result<FcmServiceHandle> {
     let checkpoint_state_rx = nodectx.status_channel().subscribe_checkpoint_state();
-    let sequencer_key = nodectx
-        .asm_params()
-        .genesis
-        .checkpoint_config()
-        .ok_or_else(|| anyhow!("ASM checkpoint config required for FCM"))?
-        .sequencer_key;
-    // TODO(STR-4467): Pass sequencer_key directly through FCM.
-    let sequencer_predicate = PredicateKey::try_new(
-        PredicateTypeId::Bip340Schnorr,
-        sequencer_key.as_ref().to_vec(),
-    )?;
     let fcm_ctx = Arc::new(StrataFcmContext::new(
         nodectx.storage().clone(),
         nodectx.ol_params().clone(),
@@ -242,7 +245,6 @@ pub(crate) fn start(
     ));
 
     nodectx.task_manager().handle().block_on(start_fcm_service(
-        sequencer_predicate,
         fcm_ctx,
         checkpoint_state_rx,
         nodectx.executor().clone(),
