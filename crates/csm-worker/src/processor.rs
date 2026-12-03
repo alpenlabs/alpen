@@ -3,11 +3,10 @@
 use std::sync::Arc;
 
 use bitcoin::hashes::Hash;
-use strata_asm_common::{AsmLogEntry, SectionStateExt, Subprotocol, VerifiedAuxData};
+use strata_asm_common::{AnchorState, AsmLogEntry, SectionStateExt, Subprotocol, VerifiedAuxData};
 use strata_asm_logs::{CheckpointTipUpdate, constants::AsmLogTypeId};
 use strata_asm_proto_checkpoint::{CheckpointState, CheckpointSubprotocol};
 use strata_csm_types::{CheckpointL1Ref, ClientState, ClientUpdateOutput, L1Checkpoint};
-use strata_db_types::asm::AsmExecOutput;
 use strata_identifiers::Epoch;
 use strata_primitives::prelude::*;
 use tracing::*;
@@ -312,13 +311,11 @@ impl<C: CsmWorkerContext> CsmWorkerState<C> {
 
         // Prepare for same checkpoint validation that ASM does.
         let parent_block = parent_commitment(asm_block, &block)?;
-        let parent_asm_state = self.ctx.get_asm_state(&parent_block)?;
-        let checkpoint_state = decode_checkpoint_section(&parent_asm_state)?;
+        let parent_anchor = self.ctx.get_asm_anchor_state(&parent_block)?;
+        let checkpoint_state = decode_checkpoint_section(&parent_anchor)?;
         let aux_data = self.ctx.get_aux_data(asm_block)?;
-        let verified_aux_data = VerifiedAuxData::try_new(
-            &aux_data,
-            &parent_asm_state.state().chain_view.history_accumulator,
-        )?;
+        let verified_aux_data =
+            VerifiedAuxData::try_new(&aux_data, &parent_anchor.chain_view.history_accumulator)?;
 
         Ok(CheckpointVerificationContext {
             block,
@@ -392,10 +389,9 @@ fn parent_commitment(
     Ok(L1BlockCommitment::new(parent_height, parent_blkid))
 }
 
-/// Extracts the checkpoint subprotocol's typed state from a parent `AsmExecOutput`.
-fn decode_checkpoint_section(asm_state: &AsmExecOutput) -> CsmWorkerResult<CheckpointState> {
-    asm_state
-        .state()
+/// Extracts the checkpoint subprotocol's typed state from a parent [`AnchorState`].
+fn decode_checkpoint_section(anchor: &AnchorState) -> CsmWorkerResult<CheckpointState> {
+    anchor
         .find_section(CheckpointSubprotocol::ID)
         .ok_or(CsmWorkerError::MissingCheckpointSection)?
         .try_to_state::<CheckpointSubprotocol>()
@@ -406,14 +402,21 @@ fn decode_checkpoint_section(asm_state: &AsmExecOutput) -> CsmWorkerResult<Check
 mod tests {
     use std::{iter::once, sync::Arc};
 
-    use bitcoin::Network;
-    use strata_asm_checkpoint_types::test_utils::create_test_checkpoint_payload;
+    use bitcoin::{
+        Block, BlockHash, CompactTarget, Network, TxMerkleNode,
+        block::{Header, Version},
+        hashes::Hash,
+    };
+    use strata_asm_checkpoint_types::{
+        CheckpointInitConfig, test_utils::create_test_checkpoint_payload,
+    };
     use strata_asm_common::{
-        AnchorState, AsmHistoryAccumulatorState, AsmLogEntry, ChainViewState,
-        HeaderVerificationState,
+        AnchorState, AsmHistoryAccumulatorState, AsmLogEntry, AuxData, ChainViewState,
+        HeaderVerificationState, SectionState, SectionStateExt,
     };
     use strata_asm_logs::constants::AsmLogTypeId;
     use strata_asm_params::AsmParams;
+    use strata_asm_proto_checkpoint::{CheckpointState, CheckpointSubprotocol};
     use strata_btc_verification::L1Anchor;
     use strata_checkpoint_types::EpochSummary;
     use strata_csm_types::{CheckpointL1Ref, ClientState, ClientUpdateOutput, L1Checkpoint};
@@ -425,6 +428,7 @@ mod tests {
     use strata_status::StatusChannel;
     use strata_storage::{NodeStorage, create_node_storage};
     use strata_test_utils::ArbitraryGenerator;
+    use strata_test_utils_checkpoint::CheckpointTestHarness;
 
     use crate::{errors::CsmWorkerError, state::CsmWorkerState, test_utils::StubCtx};
 
@@ -1443,5 +1447,56 @@ mod tests {
         let next_state = state.last_committed_state.clone();
 
         let _ = state.commit_block(skipping, next_state);
+    }
+
+    /// Checkpoints mined in `genesis + 1` have the genesis block as their parent,
+    /// which only persists an [`AnchorState`] (no logs). Verification context
+    /// loading must read the anchor state rather than requiring `AsmExecOutput`.
+    #[test]
+    fn checkpoint_verification_context_loads_genesis_parent_anchor_without_logs() {
+        let params = create_test_params_arc();
+        let genesis = params.genesis.anchor.block;
+        let harness =
+            CheckpointTestHarness::new_with_genesis(genesis.height(), OLBlockId::default());
+        let checkpoint_state = CheckpointState::init(CheckpointInitConfig {
+            sequencer_key: harness.sequencer_key(),
+            checkpoint_predicate: harness.checkpoint_predicate(),
+            genesis_l1_height: genesis.height(),
+            genesis_ol_blkid: *harness.verified_tip().l2_commitment().blkid(),
+        });
+        let mut parent_anchor = make_asm_state(vec![]).state().clone();
+        parent_anchor.sections =
+            vec![SectionState::from_state::<CheckpointSubprotocol>(&checkpoint_state).unwrap()]
+                .try_into()
+                .unwrap();
+
+        let prev_blockhash = BlockHash::from_byte_array(*genesis.blkid().as_ref());
+        let block = Block {
+            header: Header {
+                version: Version::TWO,
+                prev_blockhash,
+                merkle_root: TxMerkleNode::all_zeros(),
+                time: 0,
+                bits: CompactTarget::from_consensus(0),
+                nonce: 0,
+            },
+            txdata: vec![],
+        };
+        let child_blkid = L1BlockId::from(Buf32::from(block.block_hash().to_byte_array()));
+        let child = L1BlockCommitment::new(genesis.height() + 1, child_blkid);
+
+        let (state, _storage) = create_test_state_with_ctx(|c| {
+            c.with_l1_block(child_blkid, block)
+                .with_canonical_anchor_state(genesis.height(), *genesis.blkid(), parent_anchor)
+                .with_aux_data(child, AuxData::default())
+        });
+
+        let verification_ctx = state
+            .get_checkpoint_verification_context(&child)
+            .expect("genesis parent anchor without logs should build verification context");
+        assert_eq!(
+            verification_ctx.checkpoint_state.sequencer_key(),
+            checkpoint_state.sequencer_key()
+        );
     }
 }

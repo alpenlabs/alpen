@@ -2,7 +2,7 @@
 
 use bitcoin::Block;
 use strata_asm_checkpoint_types::CheckpointPayload;
-use strata_asm_common::AuxData;
+use strata_asm_common::{AnchorState, AuxData};
 use strata_csm_types::{CheckpointL1Ref, ClientState, ClientUpdateOutput};
 use strata_db_types::asm::AsmExecOutput;
 use strata_identifiers::Epoch;
@@ -62,6 +62,10 @@ pub trait CsmWorkerContext: Send + Sync {
 
     /// Fetches the ASM state recorded at `block`.
     fn get_asm_state(&self, block: &L1BlockCommitment) -> CsmWorkerResult<AsmExecOutput>;
+
+    /// Fetches the ASM [`AnchorState`] recorded at `block`, without requiring
+    /// its logs (so callers can read the genesis anchor).
+    fn get_asm_anchor_state(&self, block: &L1BlockCommitment) -> CsmWorkerResult<AnchorState>;
 
     /// Fetches the auxiliary data ASM consumed when processing `block`.
     fn get_aux_data(&self, block: &L1BlockCommitment) -> CsmWorkerResult<AuxData>;
