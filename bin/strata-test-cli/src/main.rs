@@ -24,7 +24,9 @@ use cmd::{
     compute_drt_output::compute_drt_output,
     convert_to_xonly_pk::convert_to_xonly_pk,
     create_deposit_tx::create_deposit_tx,
-    create_ee_predicate_update::{create_checkpoint_predicate_update, create_ee_predicate_update},
+    create_ee_predicate_update::{
+        create_checkpoint_predicate_update, create_ee_predicate_update, create_sequencer_key_update,
+    },
     create_withdrawal_fulfillment::create_withdrawal_fulfillment,
     extract_p2tr_pubkey::extract_p2tr_pubkey,
     get_address::get_address,
@@ -43,6 +45,7 @@ fn main() {
         Commands::CreateWithdrawalFulfillment(args) => create_withdrawal_fulfillment(args),
         Commands::CreateEePredicateUpdate(args) => create_ee_predicate_update(args),
         Commands::CreateCheckpointPredicateUpdate(args) => create_checkpoint_predicate_update(args),
+        Commands::CreateSequencerKeyUpdate(args) => create_sequencer_key_update(args),
         Commands::ComputeDrtOutput(args) => compute_drt_output(args),
         Commands::BuildSnarkWithdrawal(args) => build_snark_withdrawal(args),
         Commands::GetAddress(args) => get_address(args),
