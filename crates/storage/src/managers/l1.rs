@@ -302,6 +302,13 @@ impl L1BlockManager {
         self.ops.get_canonical_blockid_at_height_blocking(height)
     }
 
+    pub(crate) async fn get_canonical_blockid_at_height_uncached_async(
+        &self,
+        height: L1Height,
+    ) -> DbResult<Option<L1BlockId>> {
+        self.ops.get_canonical_blockid_at_height_async(height).await
+    }
+
     // Get [`L1BlockId`] at `height` in tracked canonical chain.
     pub async fn get_canonical_blockid_at_height_async(
         &self,

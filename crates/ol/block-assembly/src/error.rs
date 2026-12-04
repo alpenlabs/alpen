@@ -79,6 +79,10 @@ pub enum BlockAssemblyError {
     #[error("invalid signature for template: {0}")]
     InvalidSignature(OLBlockId),
 
+    /// Active sequencer predicate could not be resolved.
+    #[error("sequencer predicate: {0}")]
+    SequencerPredicate(#[source] Box<dyn Error + Send + Sync>),
+
     /// Block timestamp is too early (violates minimum block time).
     #[error("block timestamp too early: {0}")]
     TimestampTooEarly(u64),

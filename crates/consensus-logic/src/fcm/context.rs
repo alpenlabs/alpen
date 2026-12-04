@@ -6,6 +6,7 @@ use strata_identifiers::{Epoch, Slot};
 use strata_ol_block_ancestry_provider::BlockAncestryError;
 use strata_ol_chain_types_v1::OLBlockHeaderV1;
 use strata_ol_state_container::OLStateContainer;
+use strata_predicate::PredicateKey;
 use strata_primitives::{epoch::EpochCommitment, OLBlockCommitment, OLBlockId};
 use strata_status::OLSyncStatus;
 
@@ -94,8 +95,12 @@ pub trait FcmStartupReconciler: Send + Sync {
 }
 
 /// FCM's dependency context.
+#[async_trait]
 pub trait FcmContext:
     ChainController + CsmStatusReader + FcmStorage + FcmStartupReconciler + Send + Sync + 'static
 {
     fn publish_sync_status(&self, status: OLSyncStatus);
+
+    /// Resolves the active sequencer predicate used to verify OL block proposals.
+    async fn sequencer_predicate(&self) -> anyhow::Result<PredicateKey>;
 }

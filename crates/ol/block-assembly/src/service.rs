@@ -86,7 +86,7 @@ where
                 data,
                 completion,
             } => {
-                let result = complete_block_template(state, template_id, data);
+                let result = complete_block_template(state, template_id, data).await;
                 _ = completion.send(result).await;
             }
 
@@ -219,17 +219,18 @@ fn get_block_template<M: MempoolProvider, E: EpochSealingPolicy, S>(
 /// The completed block is returned to the caller, who is responsible for durably storing it,
 /// recording the persisted block for the template, and submitting it to the Fork Choice Manager
 /// (FCM).
-fn complete_block_template<M: MempoolProvider, E: EpochSealingPolicy, S>(
+async fn complete_block_template<M: MempoolProvider, E: EpochSealingPolicy, S>(
     state: &mut BlockasmServiceState<M, E, S>,
     template_id: OLBlockId,
     completion_data: BlockCompletionData,
 ) -> Result<OLBlockV1, BlockAssemblyError> {
     let template_ref = state.state_mut().get_pending_block_template(template_id)?;
+    let sequencer_predicate = state.sequencer_predicate().await?;
 
     // Verify the signature before returning a completed block. Failed signatures keep the
     // cached template retryable.
     if !check_completion_data(
-        state.sequencer_predicate(),
+        &sequencer_predicate,
         template_ref.header(),
         &completion_data,
     ) {
@@ -268,9 +269,13 @@ pub(crate) struct BlockasmServiceStatus;
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::error::Error;
+    use std::io;
+    use std::sync::{Arc, Mutex};
     use std::time::Instant;
 
+    use async_trait::async_trait;
+    use bitcoin::secp256k1::{Keypair, SECP256K1, XOnlyPublicKey};
     use strata_config::BlockAssemblyConfig;
     use strata_crypto::sign_schnorr_sig;
     use strata_identifiers::{Buf32, Buf64, OLBlockCommitment};
@@ -282,6 +287,7 @@ mod tests {
 
     use super::*;
     use crate::command::create_completion;
+    use crate::context::{SequencerPredicateProvider, StaticSequencerPredicateProvider};
     use crate::epoch_sealing::{FixedSlotSealing, LimitAwareSealing};
     use crate::resource_state::EpochResourceState;
     use crate::state::BlockasmServiceState;
@@ -326,7 +332,7 @@ mod tests {
             Arc::new(OLParams::test_default()),
             Arc::new(BlockAssemblyConfig::new(TEST_BLOCK_TEMPLATE_TTL)),
             env.sequencer_config().clone(),
-            sequencer_predicate,
+            Arc::new(StaticSequencerPredicateProvider::new(sequencer_predicate)),
             env.ctx_arc(),
             LimitAwareSealing::new(FixedSlotSealing::new(TEST_SLOTS_PER_EPOCH)),
         );
@@ -651,6 +657,7 @@ mod tests {
 
         let completion_data = BlockCompletionData::from_signature(Buf64::zero());
         let completed = complete_block_template(&mut state, template_id, completion_data)
+            .await
             .expect("AlwaysAccept should allow the always-present signature bytes");
         assert_eq!(
             completed.header().compute_blkid(),
@@ -686,6 +693,7 @@ mod tests {
 
         let bad_completion = BlockCompletionData::from_signature(Buf64::zero());
         let err = complete_block_template(&mut state, template_id, bad_completion)
+            .await
             .expect_err("invalid signature should fail completion");
         assert!(
             matches!(err, BlockAssemblyError::InvalidSignature(id) if id == template_id),
@@ -714,6 +722,7 @@ mod tests {
 
         let completion_data = valid_completion_data(&template, signing_key);
         let completed = complete_block_template(&mut state, template_id, completion_data.clone())
+            .await
             .expect("valid signature should complete template");
         assert_eq!(
             completed.header().compute_blkid(),
@@ -752,6 +761,7 @@ mod tests {
         );
 
         let err = complete_block_template(&mut state, template_id, completion_data)
+            .await
             .expect_err("second completion should fail");
         assert!(
             matches!(err, BlockAssemblyError::UnknownTemplateId(id) if id == template_id),
@@ -771,6 +781,7 @@ mod tests {
 
         let completion_data = valid_completion_data(&template, signing_key);
         complete_block_template(&mut state, template_id, completion_data)
+            .await
             .expect("valid signature should complete template");
 
         state
@@ -819,6 +830,7 @@ mod tests {
 
         let completion_data = valid_completion_data(&template, signing_key);
         let completed = complete_block_template(&mut state, template_id, completion_data)
+            .await
             .expect("valid signature should complete template");
         let completed_commitment = OLBlockCommitment::new(
             completed.header().slot(),
@@ -858,6 +870,7 @@ mod tests {
 
         let completion_data = valid_completion_data(&template, signing_key);
         let completed = complete_block_template(&mut state, template_id, completion_data)
+            .await
             .expect("valid signature should complete template");
         record_persisted_block(&mut state, template_id)
             .expect("completed template should be recorded as persisted");
@@ -904,6 +917,7 @@ mod tests {
 
         let completion_data = valid_completion_data(&first, signing_key);
         let completed = complete_block_template(&mut state, first_template_id, completion_data)
+            .await
             .expect("valid signature should complete template");
         record_persisted_block(&mut state, first_template_id)
             .expect("completed template should be recorded as persisted");
@@ -977,10 +991,107 @@ mod tests {
             template_id,
             BlockCompletionData::from_signature(Buf64::zero()),
         )
+        .await
         .expect_err("expired template completion should fail");
         assert!(
             matches!(err, BlockAssemblyError::UnknownTemplateId(id) if id == template_id),
             "expired completion should return UnknownTemplateId, got {err:?}"
         );
+    }
+
+    #[derive(Debug)]
+    struct DynamicTestPredicateProvider {
+        predicate: Mutex<Option<PredicateKey>>,
+    }
+
+    impl DynamicTestPredicateProvider {
+        fn new(predicate: PredicateKey) -> Self {
+            Self {
+                predicate: Mutex::new(Some(predicate)),
+            }
+        }
+
+        fn set(&self, predicate: Option<PredicateKey>) {
+            *self.predicate.lock().unwrap() = predicate;
+        }
+    }
+
+    #[async_trait]
+    impl SequencerPredicateProvider for DynamicTestPredicateProvider {
+        async fn sequencer_predicate(&self) -> Result<PredicateKey, Box<dyn Error + Send + Sync>> {
+            self.predicate
+                .lock()
+                .unwrap()
+                .clone()
+                .ok_or_else(|| Box::new(io::Error::other("predicate unavailable")) as _)
+        }
+    }
+
+    fn keypair_from_seed(seed: u8) -> (Buf32, Buf32) {
+        let sk = [seed; 32];
+        let kp = Keypair::from_seckey_slice(SECP256K1, &sk).expect("test: valid secret key");
+        let (xonly, _) = XOnlyPublicKey::from_keypair(&kp);
+        (Buf32::from(sk), Buf32::from(xonly.serialize()))
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn test_complete_template_tracks_rotated_sequencer_predicate() {
+        let (old_sk, old_pk) = test_schnorr_keypair();
+        let (new_sk, new_pk) = keypair_from_seed(0x22);
+        assert_ne!(old_pk, new_pk);
+
+        let provider = Arc::new(DynamicTestPredicateProvider::new(schnorr_predicate(
+            &old_pk,
+        )));
+        let (fixture, parent_commitment) = TestStorageFixtureBuilder::new()
+            .with_parent_slot(0)
+            .build_fixture()
+            .await;
+        let env = TestEnv::from_fixture(fixture, parent_commitment);
+        let mut state = BlockasmServiceState::new(
+            Arc::new(OLParams::test_default()),
+            Arc::new(BlockAssemblyConfig::new(TEST_BLOCK_TEMPLATE_TTL)),
+            env.sequencer_config().clone(),
+            provider.clone(),
+            env.ctx_arc(),
+            LimitAwareSealing::new(FixedSlotSealing::new(TEST_SLOTS_PER_EPOCH)),
+        );
+
+        let config = BlockGenerationConfig::new(env.parent_commitment());
+        let template = generate_block_template(&mut state, config)
+            .await
+            .expect("generation should succeed");
+        let template_id = template.get_blockid();
+
+        // Rotate before completion: the retired key must be rejected while keeping the template
+        // cached and retryable under the new key.
+        provider.set(Some(schnorr_predicate(&new_pk)));
+
+        let old_sig = valid_completion_data(&template, old_sk);
+        let err = complete_block_template(&mut state, template_id, old_sig)
+            .await
+            .expect_err("retired key must be rejected after rotation");
+        assert!(
+            matches!(err, BlockAssemblyError::InvalidSignature(id) if id == template_id),
+            "expected InvalidSignature({template_id}), got {err:?}"
+        );
+
+        // Provider failure fails closed without discarding the pending template.
+        provider.set(None);
+        let new_sig = valid_completion_data(&template, new_sk);
+        let err = complete_block_template(&mut state, template_id, new_sig.clone())
+            .await
+            .expect_err("missing predicate must fail closed");
+        assert!(
+            matches!(err, BlockAssemblyError::SequencerPredicate(_)),
+            "expected SequencerPredicate error, got {err:?}"
+        );
+
+        // Once the rotated key resolves again, the new key completes the cached template.
+        provider.set(Some(schnorr_predicate(&new_pk)));
+        let completed = complete_block_template(&mut state, template_id, new_sig)
+            .await
+            .expect("rotated key should complete the cached template");
+        assert_eq!(completed.header().compute_blkid(), template_id);
     }
 }
