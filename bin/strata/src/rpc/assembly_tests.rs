@@ -1,4 +1,7 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use jsonrpc_core::{RpcResult, server::MethodsError};
 use jsonrpsee::{RpcModule, core as jsonrpc_core, rpc_params};
@@ -23,6 +26,7 @@ use strata_storage::{NodeStorage, create_node_storage, test_runtime_handle};
 use super::{
     RpcDeps, build_public_rpc_module, build_submit_rpc_module,
     errors::{FINALIZED_CLIENT_STATE_UNAVAILABLE_CODE, INTERNAL_ERROR_CODE, INVALID_PARAMS_CODE},
+    limits::{PUBLIC_RPC_METHOD_TIERS, classify_public_rpc_method},
     provider::NodeRpcProvider,
 };
 use crate::run_context::NodeRole;
@@ -619,4 +623,38 @@ fn test_rpc_roles_select_index_or_finalized_epochs() {
         submit.method_names().collect::<Vec<_>>(),
         vec!["strata_submitTransaction"]
     );
+}
+
+#[test]
+fn test_all_public_rpc_methods_have_batch_work_tier() {
+    let fixture = RpcFixture::new();
+    let mut classified = BTreeSet::new();
+    for &(method, _) in PUBLIC_RPC_METHOD_TIERS {
+        assert!(
+            classified.insert(method),
+            "duplicate method in PUBLIC_RPC_METHOD_TIERS: {method}"
+        );
+    }
+
+    let full_public_methods: BTreeSet<_> = fixture
+        .public_module(NodeRole::Sequencer)
+        .method_names()
+        .collect();
+    assert_eq!(
+        classified, full_public_methods,
+        "PUBLIC_RPC_METHOD_TIERS must match every registered public RPC method"
+    );
+
+    for role in [NodeRole::FullNode, NodeRole::CheckpointSync] {
+        let module = fixture.public_module(role);
+        let unclassified: Vec<_> = module
+            .method_names()
+            .filter(|method| classify_public_rpc_method(method).is_none())
+            .collect();
+        assert!(
+            unclassified.is_empty(),
+            "every public RPC method for {role:?} must have an explicit batch work tier: \
+             {unclassified:?}"
+        );
+    }
 }

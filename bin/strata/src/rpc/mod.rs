@@ -5,16 +5,22 @@ mod assembly_tests;
 mod auth;
 pub(crate) mod errors;
 pub(crate) mod history;
+mod limits;
 mod node;
 #[cfg(test)]
 mod node_tests;
 mod provider;
 
-use std::{env, sync::Arc};
+use std::{env, net::SocketAddr, sync::Arc};
 
 use anyhow::{Result, anyhow};
 use history::HistoryArchive;
-use jsonrpsee::{RpcModule, server::ServerBuilder, types::ErrorObjectOwned};
+use jsonrpsee::{
+    RpcModule,
+    server::{ServerBuilder, ServerHandle},
+    types::ErrorObjectOwned,
+};
+use limits::{PUBLIC_RPC_LIMITS, PublicRpcBatchBudgetLayer, PublicRpcLimits};
 use node::*;
 use provider::NodeRpcProvider;
 #[cfg(feature = "sequencer")]
@@ -373,11 +379,14 @@ fn build_submit_rpc_module(deps: &RpcDeps) -> Result<RpcModule<()>> {
     Ok(OLSubmitRpcServer::into_rpc(submit_listener).remove_context())
 }
 
-/// Spawns the public RPC server.
-async fn spawn_public_rpc(deps: RpcDeps) -> Result<()> {
-    let module = build_public_rpc_module(&deps)?;
-    let addr = format!("{}:{}", deps.rpc_host, deps.rpc_port);
-    let cors = if rpc_permissive_cors_enabled()? {
+/// Starts the public JSON-RPC server with its configured transport and batch limits.
+async fn start_public_rpc_server(
+    addr: &str,
+    permissive_cors: bool,
+    limits: PublicRpcLimits,
+    module: RpcModule<()>,
+) -> Result<(SocketAddr, ServerHandle)> {
+    let cors = if permissive_cors {
         CorsLayer::permissive()
     } else {
         CorsLayer::new()
@@ -385,15 +394,29 @@ async fn spawn_public_rpc(deps: RpcDeps) -> Result<()> {
     let http_middleware = ServiceBuilder::new()
         .layer(HttpServerTraceContextLayer)
         .layer(cors);
-    info!(%addr, "starting public RPC server");
-    let rpc_server = ServerBuilder::new()
+    let rpc_server = ServerBuilder::with_config(limits.server_config())
         .set_http_middleware(http_middleware)
-        .set_rpc_middleware(rpc_trace_context_server_middleware())
-        .build(&addr)
+        .set_rpc_middleware(
+            rpc_trace_context_server_middleware().layer(PublicRpcBatchBudgetLayer::new(limits)),
+        )
+        .build(addr)
         .await
         .map_err(|e| anyhow!("Failed to build public RPC server on {addr}: {e}"))?;
+    let local_addr = rpc_server
+        .local_addr()
+        .map_err(|e| anyhow!("Failed to inspect public RPC listen address on {addr}: {e}"))?;
 
-    let rpc_handle = rpc_server.start(module);
+    Ok((local_addr, rpc_server.start(module)))
+}
+
+/// Spawns the public RPC server.
+async fn spawn_public_rpc(deps: RpcDeps) -> Result<()> {
+    let module = build_public_rpc_module(&deps)?;
+    let addr = format!("{}:{}", deps.rpc_host, deps.rpc_port);
+    let permissive_cors = rpc_permissive_cors_enabled()?;
+    info!(%addr, "starting public RPC server");
+    let (_, rpc_handle) =
+        start_public_rpc_server(&addr, permissive_cors, PUBLIC_RPC_LIMITS, module).await?;
 
     rpc_handle.stopped().await;
 
