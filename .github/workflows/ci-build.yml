@@ -46,10 +46,6 @@ on:
         description: "Build strata-datatool"
         type: boolean
         default: true
-      ref:
-        description: "Git ref to build from (default: current branch)"
-        required: false
-        type: string
 
 env:
   AWS_REGION: us-east-1
@@ -115,21 +111,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Resolve actual commit SHA
         id: resolve
         env:
-          BUILD_REF: ${{ inputs.ref || github.ref }}
+          BUILD_REF: ${{ github.ref }}
         run: |
           COMMIT_SHA=$(git rev-parse HEAD)
           SHORT_TAG="${COMMIT_SHA:0:7}"
           echo "commit_sha=${COMMIT_SHA}" >> "$GITHUB_OUTPUT"
           echo "short_tag=${SHORT_TAG}" >> "$GITHUB_OUTPUT"
-          # Tag pushes already check out the event SHA. Manual backfills can also select a tag.
-          tag=${BUILD_REF#refs/tags/}
-          if [[ "$tag" == v* ]] && { [[ "$BUILD_REF" == refs/tags/* ]] || git tag --points-at HEAD | grep -Fxq -- "$tag"; }; then
+          # Tag pushes and manual backfills dispatched from a v* tag (via "Use
+          # workflow from" or `--ref`) both arrive with github.ref=refs/tags/v*.
+          if [[ "$BUILD_REF" == refs/tags/v* ]]; then
+            tag=${BUILD_REF#refs/tags/}
             [[ "$tag" =~ ^v[A-Za-z0-9_.-]{1,119}$ ]] || { echo "::error::Invalid image tag $tag"; exit 1; }
             echo "release_tag=$tag" >> "$GITHUB_OUTPUT"
           fi
