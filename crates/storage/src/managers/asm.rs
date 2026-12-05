@@ -51,11 +51,26 @@ impl AsmStateManager {
         self.ops.get_anchor_state_blocking(block)
     }
 
+    /// Returns the [`AnchorState`] at `block`, without requiring its logs.
+    pub async fn get_anchor_state_async(
+        &self,
+        block: L1BlockCommitment,
+    ) -> DbResult<Option<AnchorState>> {
+        self.ops.get_anchor_state_async(block).await
+    }
+
     /// Returns the [`AnchorState`] at the highest block, without requiring its logs.
     pub fn fetch_most_recent_anchor_state_blocking(
         &self,
     ) -> DbResult<Option<(L1BlockCommitment, AnchorState)>> {
         self.ops.get_latest_anchor_state_blocking()
+    }
+
+    /// Returns the [`AnchorState`] at the highest block, without requiring its logs.
+    pub async fn fetch_most_recent_anchor_state_async(
+        &self,
+    ) -> DbResult<Option<(L1BlockCommitment, AnchorState)>> {
+        self.ops.get_latest_anchor_state_async().await
     }
 
     /// Returns [`AsmExecOutput`] that corresponds to passed block.

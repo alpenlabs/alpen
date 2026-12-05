@@ -5,7 +5,7 @@ use std::sync::Arc;
 use bitcoin::Block;
 use bitcoind_async_client::{client::Client, traits::Reader};
 use strata_asm_checkpoint_types::CheckpointPayload;
-use strata_asm_common::AuxData;
+use strata_asm_common::{AnchorState, AuxData};
 use strata_asm_params::AsmParams;
 use strata_btc_types::L1BlockIdBitcoinExt;
 use strata_csm_types::{CheckpointL1Ref, ClientState, ClientUpdateOutput};
@@ -139,6 +139,16 @@ impl CsmWorkerContext for CsmWorkerContextImpl {
             .get_state_blocking(*block)?
             .ok_or_else(|| CsmWorkerError::MissingData {
                 what: "ASM state",
+                detail: block.to_string(),
+            })
+    }
+
+    fn get_asm_anchor_state(&self, block: &L1BlockCommitment) -> CsmWorkerResult<AnchorState> {
+        self.storage
+            .asm()
+            .get_anchor_state_blocking(*block)?
+            .ok_or_else(|| CsmWorkerError::MissingData {
+                what: "ASM anchor state",
                 detail: block.to_string(),
             })
     }

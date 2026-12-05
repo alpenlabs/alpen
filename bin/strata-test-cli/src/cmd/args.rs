@@ -7,6 +7,7 @@ use super::{
     create_deposit_tx::CreateDepositTxArgs,
     create_ee_predicate_update::{
         CreateCheckpointPredicateUpdateArgs, CreateEePredicateUpdateArgs,
+        CreateSequencerKeyUpdateArgs,
     },
     create_withdrawal_fulfillment::CreateWithdrawalFulfillmentArgs,
     extract_p2tr_pubkey::ExtractP2trPubkeyArgs,
@@ -41,6 +42,9 @@ pub enum Commands {
 
     /// Queue an admin update that changes the OL checkpoint predicate key
     CreateCheckpointPredicateUpdate(CreateCheckpointPredicateUpdateArgs),
+
+    /// Queue an admin update that rotates the sequencer public key
+    CreateSequencerKeyUpdate(CreateSequencerKeyUpdateArgs),
 
     /// Compute the bridge_in P2TR address and SPS-50 OP_RETURN script for a DRT
     ComputeDrtOutput(ComputeDrtOutputArgs),

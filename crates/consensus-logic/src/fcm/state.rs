@@ -9,7 +9,6 @@ use metrics::{counter, gauge};
 use strata_identifiers::{Epoch, Slot};
 use strata_ol_chain_types_v1::OLBlockHeaderV1;
 use strata_ol_state_container::OLStateContainer;
-use strata_predicate::PredicateKey;
 use strata_primitives::{EpochCommitment, OLBlockCommitment, OLBlockId};
 use strata_service::ServiceState;
 use tokio::time::sleep;
@@ -26,11 +25,9 @@ type CanonicalSuffix = Vec<OLBlockId>;
 
 /// Runtime container for the FCM service.
 ///
-/// `sequencer_predicate` is immutable launch configuration. The mutable
-/// fork-choice state lives in [`FcmInnerState`].
+/// The mutable fork-choice state lives in [`FcmInnerState`].
 pub(crate) struct FcmServiceState<C: FcmContext> {
     ctx: Arc<C>,
-    sequencer_predicate: PredicateKey,
     inner_state: FcmInnerState,
 }
 
@@ -305,24 +302,12 @@ impl<C: FcmContext> FcmServiceState<C> {
 }
 
 impl<C: FcmContext> FcmServiceState<C> {
-    pub(crate) fn new(
-        ctx: Arc<C>,
-        sequencer_predicate: PredicateKey,
-        inner_state: FcmInnerState,
-    ) -> Self {
-        Self {
-            ctx,
-            sequencer_predicate,
-            inner_state,
-        }
+    pub(crate) fn new(ctx: Arc<C>, inner_state: FcmInnerState) -> Self {
+        Self { ctx, inner_state }
     }
 
     pub(crate) fn ctx(&self) -> &C {
         self.ctx.as_ref()
-    }
-
-    pub(crate) fn sequencer_predicate(&self) -> &PredicateKey {
-        &self.sequencer_predicate
     }
 }
 
@@ -399,10 +384,8 @@ fn validate_tip_header(expected: OLBlockCommitment, header: &OLBlockHeaderV1) ->
     Ok(())
 }
 
-/// Creates the forkchoice manager state from the FCM context and sequencer
-/// predicate.
+/// Creates the forkchoice manager state from the FCM context.
 pub(crate) async fn init_fcm_service_state<C: FcmContext>(
-    sequencer_predicate: PredicateKey,
     fcm_ctx: Arc<C>,
 ) -> anyhow::Result<FcmServiceState<C>> {
     // Load data about the last finalized block so we can use that to initialize
@@ -477,11 +460,7 @@ pub(crate) async fn init_fcm_service_state<C: FcmContext>(
     gauge!("strata_fcm_pending_epochs").set(0.0);
 
     // Actually assemble the forkchoice manager state.
-    Ok(FcmServiceState::new(
-        fcm_ctx,
-        sequencer_predicate,
-        fcm_inner,
-    ))
+    Ok(FcmServiceState::new(fcm_ctx, fcm_inner))
 }
 
 /// Determines the starting chain tip by choosing the highest-slot tip.

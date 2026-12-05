@@ -14,7 +14,7 @@ use strata_predicate::PredicateKey;
 use strata_service::ServiceState;
 use tracing::warn;
 
-use crate::context::BlockAssemblyContext;
+use crate::context::{BlockAssemblyContext, SequencerPredicateProvider};
 use crate::error::BlockAssemblyError;
 use crate::resource_state::{
     EpochResourceState, EpochResourceTracker, rebuild_epoch_resource_state_upto,
@@ -283,7 +283,7 @@ pub(crate) struct BlockasmServiceState<M: MempoolProvider, E: EpochSealingPolicy
     ol_params: Arc<OLParams>,
     blockasm_config: Arc<BlockAssemblyConfig>,
     sequencer_config: SequencerConfig,
-    sequencer_predicate: PredicateKey,
+    sequencer_predicate_provider: Arc<dyn SequencerPredicateProvider>,
     ctx: Arc<BlockAssemblyContext<M, S>>,
     epoch_sealing_policy: E,
     state: BlockAssemblyState,
@@ -296,7 +296,10 @@ impl<M: MempoolProvider, E: EpochSealingPolicy, S> Debug for BlockasmServiceStat
         f.debug_struct("BlockasmServiceState")
             .field("blockasm_config", &self.blockasm_config)
             .field("sequencer_config", &self.sequencer_config)
-            .field("sequencer_predicate", &self.sequencer_predicate)
+            .field(
+                "sequencer_predicate_provider",
+                &self.sequencer_predicate_provider,
+            )
             .field("ctx", &"<BlockAssemblyContext>")
             .field("state", &self.state)
             .finish()
@@ -309,7 +312,7 @@ impl<M: MempoolProvider, E: EpochSealingPolicy, S> BlockasmServiceState<M, E, S>
         ol_params: Arc<OLParams>,
         blockasm_config: Arc<BlockAssemblyConfig>,
         sequencer_config: SequencerConfig,
-        sequencer_predicate: PredicateKey,
+        sequencer_predicate_provider: Arc<dyn SequencerPredicateProvider>,
         ctx: Arc<BlockAssemblyContext<M, S>>,
         epoch_sealing_policy: E,
     ) -> Self {
@@ -318,7 +321,7 @@ impl<M: MempoolProvider, E: EpochSealingPolicy, S> BlockasmServiceState<M, E, S>
             ol_params,
             blockasm_config,
             sequencer_config,
-            sequencer_predicate,
+            sequencer_predicate_provider,
             ctx,
             epoch_sealing_policy,
             state: BlockAssemblyState::new(ttl),
@@ -334,8 +337,11 @@ impl<M: MempoolProvider, E: EpochSealingPolicy, S> BlockasmServiceState<M, E, S>
         &self.sequencer_config
     }
 
-    pub(crate) fn sequencer_predicate(&self) -> &PredicateKey {
-        &self.sequencer_predicate
+    pub(crate) async fn sequencer_predicate(&self) -> Result<PredicateKey, BlockAssemblyError> {
+        self.sequencer_predicate_provider
+            .sequencer_predicate()
+            .await
+            .map_err(BlockAssemblyError::SequencerPredicate)
     }
 
     pub(crate) fn context(&self) -> &BlockAssemblyContext<M, S> {
@@ -484,7 +490,9 @@ mod tests {
             Arc::new(OLParams::test_default()),
             Arc::new(BlockAssemblyConfig::new(TEST_BLOCK_TEMPLATE_TTL)),
             env.sequencer_config().clone(),
-            PredicateKey::always_accept(),
+            Arc::new(crate::StaticSequencerPredicateProvider::new(
+                PredicateKey::always_accept(),
+            )),
             env.ctx_arc(),
             LimitAwareSealing::new(FixedSlotSealing::new(TEST_SLOTS_PER_EPOCH)),
         );

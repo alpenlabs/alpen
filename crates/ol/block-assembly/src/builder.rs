@@ -7,12 +7,11 @@ use strata_config::{BlockAssemblyConfig, SequencerConfig};
 use strata_ol_params::OLParams;
 use strata_ol_state_provider::StateProvider;
 use strata_ol_state_types::{IAccountStateMut, IStateAccessor, IStateAccessorMut};
-use strata_predicate::PredicateKey;
 use strata_service::ServiceBuilder;
 use strata_storage::NodeStorage;
 use strata_tasks::TaskExecutor;
 
-use crate::context::BlockAssemblyContext;
+use crate::context::{BlockAssemblyContext, SequencerPredicateProvider};
 use crate::service::BlockasmService;
 use crate::state::BlockasmServiceState;
 use crate::{BlockAssemblyStateAccess, BlockasmHandle, EpochSealingPolicy, MempoolProvider};
@@ -33,7 +32,7 @@ where
     epoch_sealing_policy: E,
     state_provider: P,
     sequencer_config: SequencerConfig,
-    sequencer_predicate: PredicateKey,
+    sequencer_predicate_provider: Arc<dyn SequencerPredicateProvider>,
     l1_reorg_safe_depth: u32,
     command_buffer_size: usize,
 }
@@ -56,7 +55,7 @@ where
         epoch_sealing_policy: E,
         state_provider: P,
         sequencer_config: SequencerConfig,
-        sequencer_predicate: PredicateKey,
+        sequencer_predicate_provider: Arc<dyn SequencerPredicateProvider>,
         l1_reorg_safe_depth: u32,
     ) -> Self {
         Self {
@@ -67,7 +66,7 @@ where
             epoch_sealing_policy,
             state_provider,
             sequencer_config,
-            sequencer_predicate,
+            sequencer_predicate_provider,
             l1_reorg_safe_depth,
             command_buffer_size: 64,
         }
@@ -103,7 +102,7 @@ where
             self.ol_params,
             self.blockasm_config,
             self.sequencer_config,
-            self.sequencer_predicate,
+            self.sequencer_predicate_provider,
             context,
             self.epoch_sealing_policy,
         );
@@ -137,7 +136,10 @@ where
             .field("blockasm_config", &self.blockasm_config)
             .field("storage", &"<NodeStorage>")
             .field("sequencer_config", &self.sequencer_config)
-            .field("sequencer_predicate", &self.sequencer_predicate)
+            .field(
+                "sequencer_predicate_provider",
+                &self.sequencer_predicate_provider,
+            )
             .field("command_buffer_size", &self.command_buffer_size)
             .finish()
     }
