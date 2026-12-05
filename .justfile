@@ -280,6 +280,7 @@ lint-check-style:
     ./contrib/find_anyhow_in_thiserror.py
     ./contrib/check_guest_sync.py
     ./contrib/check_workspace_manifests.py
+    ./contrib/check_lint_suppressions.py
 
 # Check that the SP1 checkpoint guest Cargo.lock matches its manifest
 [group('code-quality')]
