@@ -12,6 +12,7 @@ use crate::service::{
 };
 
 /// Builder for the sequencer service, generic over the context implementation.
+#[derive(Debug)]
 pub struct SequencerBuilder<C: SequencerContext> {
     context: Arc<C>,
     ol_block_interval: Duration,

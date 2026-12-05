@@ -48,6 +48,7 @@ impl_uint_bitmap!(u32);
 impl_uint_bitmap!(u64);
 
 /// Safer sequence interface around a [`Bitmap`] that ensures we don't overflow.
+#[derive(Debug)]
 pub struct BitSeqReader<T: Bitmap> {
     off: u8,
     mask: T,
@@ -85,6 +86,7 @@ impl<T: Bitmap> BitSeqReader<T> {
 }
 
 /// Safer sequence interface around a [`Bitmap`] that ensures we don't overflow.
+#[derive(Debug)]
 pub struct BitSeqWriter<T: Bitmap> {
     off: u8,
     mask: T,
@@ -445,7 +447,7 @@ pub trait CompoundMember: Sized {
 
 #[cfg(test)]
 mod tests {
-    use proptest::prelude::*;
+    use proptest::{option, prelude::*};
     use strata_codec::decode_buf_exact;
 
     use crate::{
@@ -455,13 +457,13 @@ mod tests {
     };
 
     #[derive(Copy, Clone, Eq, PartialEq, Debug)]
-    pub struct Point {
+    struct Point {
         x: i32,
         y: i32,
     }
 
     #[derive(Debug, Default)]
-    pub struct DaPointDiff {
+    struct DaPointDiff {
         x: DaRegister<i32>,
         y: DaRegister<i32>,
     }
@@ -590,14 +592,14 @@ mod tests {
 
         /// Target type with raw i32 fields
         #[derive(Copy, Clone, Eq, PartialEq, Debug)]
-        pub struct Account {
+        struct Account {
             balance: i32,
             nonce: u64,
         }
 
         /// Diff type with wrapper for balance and counter for nonce
         #[derive(Debug, Default)]
-        pub struct AccountDiff {
+        struct AccountDiff {
             balance: DaRegister<WrappedI32>,
             nonce: DaCounter<CtrU64ByU8>,
         }
@@ -807,7 +809,7 @@ mod tests {
     proptest! {
         #[test]
         fn proptest_compound_codec_roundtrip(
-            label in proptest::option::of(any::<u16>()),
+            label in option::of(any::<u16>()),
             nonce_delta in any::<u8>(),
             score_delta in any::<i8>(),
         ) {
@@ -828,7 +830,7 @@ mod tests {
         #[test]
         fn proptest_compound_apply_matches_after_decode(
             start in (any::<u16>(), any::<u64>(), any::<i64>()),
-            label in proptest::option::of(any::<u16>()),
+            label in option::of(any::<u16>()),
             nonce_delta in any::<u8>(),
             score_delta in any::<i8>(),
         ) {
