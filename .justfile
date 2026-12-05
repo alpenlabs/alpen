@@ -278,6 +278,7 @@ lint-check-style:
     ./contrib/find_with_structs.sh crates/
     ./contrib/find_with_structs.sh bin/
     ./contrib/find_anyhow_in_thiserror.py
+    ./contrib/check_lint_suppressions.py
 
 # Check that new TODO/FIXME comments include a ticket reference
 [group('code-quality')]
