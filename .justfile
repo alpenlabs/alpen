@@ -278,6 +278,12 @@ lint-check-style:
     ./contrib/find_with_structs.sh crates/
     ./contrib/find_with_structs.sh bin/
     ./contrib/find_anyhow_in_thiserror.py
+    ./contrib/check_guest_sync.py
+
+# Check that the SP1 checkpoint guest Cargo.lock matches its manifest
+[group('code-quality')]
+lint-check-guest-lock:
+    cargo metadata --locked --format-version=1 --manifest-path provers/sp1/guest-checkpoint/Cargo.toml > /dev/null
 
 # Check that new TODO/FIXME comments include a ticket reference
 [group('code-quality')]
@@ -291,7 +297,7 @@ lint-fix-func-tests: ensure-uv activate-uv
 
 # Runs all lints and checks for issues without trying to fix them
 [group('code-quality')]
-lint: fmt-check-ws fmt-check-func-tests fmt-check-toml lint-check-ws lint-check-func-tests lint-check-codespell lint-check-shell lint-check-style lint-check-todos
+lint: fmt-check-ws fmt-check-func-tests fmt-check-toml lint-check-ws lint-check-func-tests lint-check-codespell lint-check-shell lint-check-style lint-check-guest-lock lint-check-todos
     @echo "\n\033[36m======== OK: Lints and Formatting ========\033[0m\n"
 
 # Runs all lints and applies fixes where possible

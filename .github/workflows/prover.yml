@@ -56,8 +56,16 @@ jobs:
         with:
           cache-on-failure: true
 
+      - name: Resolve locked SP1 versions
+        id: sp1
+        env:
+          SOURCE_DIR: .
+        run: python3 .github/scripts/sp1_artifact_publish.py resolve-build
+
       - name: Install SP1 core runner override
         uses: $/.github/actions/sp1-core-runner-override # zizmor: ignore[unpinned-uses]
+        with:
+          version: ${{ steps.sp1.outputs.sp1_runner_version }}
 
       # Installs mold (modern ld), a drop-in replacement for lld.
       # Under the hood, the following action symlinks mold binary onto lld,
@@ -73,10 +81,7 @@ jobs:
 
       - name: Install SP1 Toolchain
         env:
-          # Pin to a release that matches the workspace's
-          # sp1-{helper,sdk,verifier} dependencies. Bump in lockstep when
-          # upgrading.
-          SP1_VERSION: "v6.10.0"
+          SP1_VERSION: ${{ steps.sp1.outputs.sp1_version }}
         run: |
           # `-c` installs the RISC-V C++ toolchain so secp256k1-sys (and
           # other C-bound crates) cross-compile for the guest target.
