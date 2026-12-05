@@ -118,8 +118,9 @@ See [`docs/layout.md`](docs/layout.md) for every crate.
   guard workflow builds the guest at the PR base and the merge commit and flags a moved key.
   When you add a local dependency to the guest, add its path to that workflow's filter. The
   embedded `OLRuntimeParams` are part of the key too.
-- **Guest**: `provers/sp1/guest-checkpoint` is its own workspace with its own `Cargo.lock`.
-  Update that lockfile when you change a dependency the guest uses. Building the guest needs
+- **Guest**: `provers/sp1/guest-checkpoint` is its own workspace with its own `Cargo.lock`
+  (checked for sync and `--locked` cleanliness by `just lint-check-style` and
+  `just lint-check-guest-lock`). Building the guest needs
   `BUILD_ELF=1` and `CHECKPOINT_RUNTIME_PARAMS_PATH`; add `--features docker-build` for a
   reproducible key. Output in `provers/sp1/generated/` is not tracked and survives
   `cargo clean`. See [`provers/sp1/README.md`](provers/sp1/README.md).
