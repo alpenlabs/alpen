@@ -3,6 +3,7 @@ resolver = "2"
 
 members = [
   "crates/acct-types",
+  "crates/bridge-types",
   "crates/btcio",
   "crates/chain-worker",
   "crates/checkpoint-types",
@@ -25,6 +26,7 @@ members = [
   "crates/ol/checkpoint",
   "crates/ol/da-common",
   "crates/ol/da-types-v1",
+  "crates/ol/genesis",
   "crates/ol/log-budget",
   "crates/ol/mempool",
   "crates/ol/mmr-index",
@@ -59,6 +61,7 @@ members = [
   "crates/status",
   "crates/storage",
   "crates/storage-common",
+  "crates/strata-signer",
   "crates/test-utils/l2",
   "crates/test-utils/test-utils",
   "provers/sp1",
@@ -152,9 +155,11 @@ strata-primitives = { path = "crates/primitives" }
 strata-proofimpl-checkpoint = { path = "crates/proof-impl/checkpoint" }
 strata-proofimpl-predicate-keys = { path = "crates/proof-impl/predicate-keys" }
 strata-prover-core = { path = "crates/prover-core" }
+strata-signer = { path = "crates/strata-signer" }
 strata-snark-acct-runtime = { path = "crates/snark-acct-runtime" }
 strata-snark-acct-sys = { path = "crates/snark-acct-sys" }
 strata-snark-acct-types = { path = "crates/snark-acct-types" }
+strata-sp1-guest-builder = { path = "provers/sp1" }
 strata-status = { path = "crates/status" }
 strata-storage = { path = "crates/storage" }
 strata-storage-common = { path = "crates/storage-common" }
@@ -249,6 +254,7 @@ ciborium = "0.2"
 clap = { version = "4.5.60", default-features = false, features = ["derive"] }
 criterion = { version = "0.8.2", features = ["html_reports"] }
 deadpool = "0.13.0"
+derive-syn-parse = "0.2"
 digest = "0.10"
 format_serde_error = { git = "https://github.com/AlexanderThaller/format_serde_error" }
 futures = "0.3"
@@ -262,7 +268,9 @@ lru = "0.19"
 metrics = "0.24"
 musig2 = { version = "0.1.0", features = ["serde"] }
 parking_lot = "0.13.0"
+proc-macro2 = "1"
 proptest = "1.11.0"
+quote = "1"
 rand = "0.8.5"
 rand_core = { version = "0.6", default-features = false }
 reqwest = { version = "0.12.7", default-features = false, features = [
@@ -283,6 +291,7 @@ sha2 = "0.10.8"
 shrex = { version = "1", features = ["serde"] }
 shrex_macros = "1"
 sled = "0.34.7"
+syn = "1"
 tempfile = "3.27.0"
 thiserror = "2.0.11"
 tokio = { version = "1.52", features = ["full"] }
@@ -291,6 +300,7 @@ tower = "0.5"
 tower-http = { version = "0.7", default-features = false, features = ["cors"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+unescape = "0.1"
 url = "2.5"
 zeroize = { version = "1.8.1", features = ["derive"] }
 
