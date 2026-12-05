@@ -2,52 +2,15 @@
 //!
 //! This crate contains benchmarks for various implementations.
 
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
+// Bench-only dependencies are listed under `[dependencies]` so `required-features`
+// can gate them; bind them here so the library target satisfies `unused_crate_dependencies`.
 use arbitrary as _;
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
-use bitcoin as _;
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
 use criterion as _;
 #[cfg(feature = "db")]
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
 use strata_asm_manifest_types as _;
 #[cfg(feature = "db")]
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
 use strata_db_types as _;
 #[cfg(feature = "db")]
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
-use strata_primitives as _;
-#[cfg(feature = "db")]
-#[cfg(feature = "db")]
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
 use tempfile as _;
 
 #[cfg(feature = "db")]

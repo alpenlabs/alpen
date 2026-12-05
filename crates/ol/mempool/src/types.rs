@@ -127,20 +127,6 @@ pub struct OLMempoolStats {
 }
 
 impl OLMempoolStats {
-    /// Create new mempool statistics.
-    #[expect(dead_code, reason = "will be used in mempool implementation")]
-    pub(crate) fn new() -> Self {
-        Self {
-            mempool_size: 0,
-            total_bytes: 0,
-            enqueues_accepted: 0,
-            enqueues_rejected: 0,
-            rejects_by_reason: OLMempoolRejectCounts::default(),
-            evictions: 0,
-            reorg_evictions: 0,
-        }
-    }
-
     /// Get current mempool size.
     pub fn mempool_size(&self) -> usize {
         self.mempool_size

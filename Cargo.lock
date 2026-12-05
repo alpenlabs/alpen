@@ -478,12 +478,10 @@ name = "alpen-benchmarks"
 version = "0.6.0"
 dependencies = [
  "arbitrary",
- "bitcoin",
  "criterion",
  "strata-asm-manifest-types",
  "strata-db-store-sled",
  "strata-db-types",
- "strata-primitives",
  "tempfile",
  "typed-sled",
 ]
