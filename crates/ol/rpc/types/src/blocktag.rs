@@ -1,7 +1,7 @@
 use std::fmt::{self, Debug, Display};
 use std::str::FromStr;
 
-use serde::{Deserialize, Serialize};
+use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 /// Identifies a CSS-safe OL state point by tag.
 #[derive(Clone, Copy)]
 pub enum OLBlockTag {
@@ -16,7 +16,7 @@ pub enum OLBlockTag {
 impl Serialize for OLBlockTag {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
-        S: serde::Serializer,
+        S: Serializer,
     {
         match self {
             OLBlockTag::Latest => serializer.serialize_str("latest"),
@@ -26,18 +26,13 @@ impl Serialize for OLBlockTag {
     }
 }
 
-#[allow(
-    clippy::absolute_paths,
-    clippy::allow_attributes,
-    reason = "distinguish serde Error"
-)]
 impl<'de> Deserialize<'de> for OLBlockTag {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
-        D: serde::Deserializer<'de>,
+        D: Deserializer<'de>,
     {
         let s = String::deserialize(deserializer)?;
-        s.parse().map_err(serde::de::Error::custom)
+        s.parse().map_err(de::Error::custom)
     }
 }
 
