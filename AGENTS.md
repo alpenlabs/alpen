@@ -139,9 +139,10 @@ See [`docs/layout.md`](docs/layout.md) for every crate.
   offline.
 - **TODOs**: every new `TODO` or `FIXME` needs a ticket, for example `TODO(STR-1234): ...`.
   `just lint-check-todos` runs the same check as CI.
-- **Dependencies**: declare versions in the root `Cargo.toml` and use `workspace = true`.
-  `.cargo/config.toml` refuses crates.io versions less than 14 days old. Borsh has been
-  removed from the workspace; don't reintroduce it.
+- **Dependencies**: `.cargo/config.toml` refuses crates.io versions less than 14 days old.
+  `just lint-check-style` (`contrib/check_workspace_manifests.py`) enforces workspace
+  membership, `version.workspace = true`, `[lints] workspace = true`, `workspace = true`
+  dependencies and the ban on Borsh.
 - **Fixtures**: the root `.gitignore` ignores every `data/` directory, so files under one are
   silently left out of commits. Put fixtures under `testdata/`.
 
