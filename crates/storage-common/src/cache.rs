@@ -76,7 +76,6 @@ impl<K: Clone + Eq + Hash, V: Clone, E: From<OpsError> + error::Error + Clone> C
     }
 
     /// Gets the number of elements in the cache.
-    #[allow(dead_code, clippy::allow_attributes, reason = "used for debugging")]
     pub fn get_len(&self) -> usize {
         self.len.load(Ordering::Relaxed)
     }
