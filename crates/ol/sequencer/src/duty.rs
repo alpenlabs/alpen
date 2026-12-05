@@ -4,6 +4,7 @@
 //! eliminating the need for separate template fetch requests.
 
 use std::fmt;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ssz::Encode;
 use strata_asm_checkpoint_types::CheckpointPayload;
@@ -138,8 +139,8 @@ impl BlockSigningDuty {
 
     /// Returns whether this duty should be executed now.
     pub fn is_ready(&self) -> bool {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_millis() as u64;
 
@@ -147,18 +148,16 @@ impl BlockSigningDuty {
     }
 
     /// Returns how long to wait before executing this duty.
-    pub fn wait_duration(&self) -> Option<std::time::Duration> {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+    pub fn wait_duration(&self) -> Option<Duration> {
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_millis() as u64;
 
         if now >= self.target_timestamp() {
             None
         } else {
-            Some(std::time::Duration::from_millis(
-                self.target_timestamp() - now,
-            ))
+            Some(Duration::from_millis(self.target_timestamp() - now))
         }
     }
 }
@@ -234,8 +233,8 @@ mod tests {
 
     #[test]
     fn test_block_signing_duty_is_ready() {
-        let now_millis = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let now_millis = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_millis() as u64;
 
@@ -260,8 +259,8 @@ mod tests {
 
     #[test]
     fn test_block_signing_duty_wait_duration() {
-        let now_millis = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
+        let now_millis = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_millis() as u64;
 

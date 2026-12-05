@@ -3,6 +3,9 @@ name = "strata-da-framework"
 version.workspace = true
 edition = "2024"
 
+[lints]
+workspace = true
+
 [dependencies]
 strata-codec.workspace = true
 

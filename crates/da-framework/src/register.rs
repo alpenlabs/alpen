@@ -156,7 +156,7 @@ impl<T: Codec + Clone> CompoundMember for DaRegister<T> {
 
 #[cfg(test)]
 mod tests {
-    use proptest::prelude::*;
+    use proptest::{option, prelude::*};
 
     use super::DaRegister;
     use crate::{ContextlessDaWrite, DaWrite, decode_buf_exact, encode_to_vec};
@@ -182,7 +182,7 @@ mod tests {
 
     proptest! {
         #[test]
-        fn proptest_register_codec_roundtrip(new_value in proptest::option::of(any::<u64>())) {
+        fn proptest_register_codec_roundtrip(new_value in option::of(any::<u64>())) {
             let register = DaRegister::new(new_value);
 
             let encoded = encode_to_vec(&register).expect("test: encode register");
@@ -206,7 +206,7 @@ mod tests {
         }
 
         #[test]
-        fn proptest_register_apply(orig in any::<u64>(), new_value in proptest::option::of(any::<u64>())) {
+        fn proptest_register_apply(orig in any::<u64>(), new_value in option::of(any::<u64>())) {
             let register = DaRegister::new(new_value);
             let mut target = orig;
 
@@ -216,7 +216,7 @@ mod tests {
         }
 
         #[test]
-        fn proptest_register_apply_into(target in any::<u128>(), new_value in proptest::option::of(any::<u64>())) {
+        fn proptest_register_apply_into(target in any::<u128>(), new_value in option::of(any::<u64>())) {
             let register = DaRegister::new(new_value.map(Wrapper));
             let mut applied = target;
 

@@ -22,7 +22,6 @@ debug-utils = [
   "strata-chain-worker/debug-utils",
   "strata-ol-checkpoint/debug-utils",
   "strata-ol-block-assembly?/debug-utils",
-  "strata-ol-sequencer?/debug-utils",
 ]
 prover = [
   "dep:strata-paas",

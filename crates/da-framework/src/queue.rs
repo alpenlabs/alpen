@@ -1,5 +1,7 @@
 //! Queue DA pattern.
 
+use std::fmt;
+
 use crate::{
     BuilderError, Codec, CodecError, CodecResult, CompoundMember, DaBuilder, DaQueueError, DaWrite,
     Decoder, Encoder,
@@ -8,16 +10,16 @@ use crate::{
 // TODO(STR-2148): make this generic over the queue type
 
 /// The type that we use to refer to queue indexes.
-pub type IdxTy = usize;
+pub(crate) type IdxTy = usize;
 
 /// The type that we increment the front by.
-pub type IncrTy = u16;
+pub(crate) type IncrTy = u16;
 
 /// The type that we describe length of new tail entries with.
-pub type TailLenTy = u16;
+pub(crate) type TailLenTy = u16;
 
 /// Type of the head word.
-pub type HeadTy = u16;
+pub(crate) type HeadTy = u16;
 
 /// The mask for the increment portion of the head word.
 const HEAD_WORD_INCR_MASK: u16 = 0x7fff;
@@ -228,6 +230,20 @@ pub struct DaQueueBuilder<Q: DaQueueTarget> {
     new_entries: Vec<Q::Entry>,
 }
 
+impl<Q: DaQueueTarget> fmt::Debug for DaQueueBuilder<Q>
+where
+    Q::Entry: fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DaQueueBuilder")
+            .field("original_front_pos", &self.original_front_pos)
+            .field("new_front_pos", &self.new_front_pos)
+            .field("original_next_pos", &self.original_next_pos)
+            .field("new_entries", &self.new_entries)
+            .finish()
+    }
+}
+
 impl<Q: DaQueueTarget> DaQueueBuilder<Q> {
     /// Returns what would be the idx of the next element to be added to the
     /// queue.
@@ -351,6 +367,19 @@ impl<Q: DaQueueTarget> DaBuilder<Q> for DaQueueBuilder<Q> {
 pub struct QueueView<'a, Q: DaQueueTarget> {
     base: &'a Q,
     builder: &'a mut DaQueueBuilder<Q>,
+}
+
+impl<Q: DaQueueTarget> fmt::Debug for QueueView<'_, Q>
+where
+    Q: fmt::Debug,
+    Q::Entry: fmt::Debug,
+{
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("QueueView")
+            .field("base", &self.base)
+            .field("builder", &self.builder)
+            .finish()
+    }
 }
 
 impl<'a, Q: DaQueueTarget> QueueView<'a, Q> {

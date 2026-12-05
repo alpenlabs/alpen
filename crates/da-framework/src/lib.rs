@@ -1,3 +1,5 @@
+//! Data availability (DA) diffing, encoding, and state-update primitives.
+
 mod codec;
 mod compound;
 mod counter;
@@ -17,6 +19,8 @@ pub use compound::{BitSeqReader, BitSeqWriter, Bitmap, CompoundMember};
 pub use counter::{CounterScheme, DaCounter, DaCounterBuilder, counter_schemes};
 pub use errors::{BuilderError, DaError, DaQueueError};
 pub use linear_acc::{DaLinacc, LinearAccumulator};
+#[cfg(test)]
+use proptest::strategy::Strategy;
 pub use queue::{DaQueue, DaQueueBuilder, DaQueueTarget, QueueView};
 pub use register::DaRegister;
 pub use traits::{ContextlessDaWrite, DaBuilder, DaWrite};
@@ -32,7 +36,7 @@ pub use varint64::{SignedVarInt, UnsignedVarInt};
 /// plus [`u64::MAX`] for full-range overflow and saturation paths. Arbitrary
 /// [`u64`] values are still included so the strategy keeps broad coverage beyond
 /// the hand-picked edges.
-pub(crate) fn boundary_u64_strategy() -> impl proptest::strategy::Strategy<Value = u64> {
+pub(crate) fn boundary_u64_strategy() -> impl Strategy<Value = u64> {
     use proptest::prelude::*;
 
     prop_oneof![

@@ -10280,7 +10280,6 @@ dependencies = [
  "strata-asm-proto-checkpoint-txs",
  "strata-checkpoint-types",
  "strata-codec",
- "strata-common",
  "strata-crypto",
  "strata-csm-types",
  "strata-db-store-sled",

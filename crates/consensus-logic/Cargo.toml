@@ -60,7 +60,7 @@ strata-ol-stf.workspace = true
 strata-ol-stf-v1 = { workspace = true, features = ["test-utils"] }
 strata-storage = { workspace = true, features = ["test-utils"] }
 
-rand = { version = "0.8.5", features = ["getrandom", "std_rng"] }
+rand = { workspace = true, features = ["getrandom", "std_rng"] }
 
 [features]
 debug-utils = ["strata-common/debug-utils"]

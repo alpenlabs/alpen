@@ -45,14 +45,14 @@ pub trait SequencerContext: Send + Sync + 'static {
 }
 
 /// Service state for the sequencer.
-pub struct SequencerServiceState<C: SequencerContext> {
+pub(crate) struct SequencerServiceState<C: SequencerContext> {
     context: Arc<C>,
     last_seen_tip: Option<OLBlockId>,
     templates_generated: u64,
 }
 
 impl<C: SequencerContext> SequencerServiceState<C> {
-    pub fn new(context: Arc<C>) -> Self {
+    pub(crate) fn new(context: Arc<C>) -> Self {
         Self {
             context,
             last_seen_tip: None,
@@ -69,7 +69,7 @@ impl<C: SequencerContext> ServiceState for SequencerServiceState<C> {
 
 /// Async service implementation for the sequencer.
 #[derive(Clone, Debug)]
-pub struct SequencerService<C: SequencerContext>(PhantomData<C>);
+pub(crate) struct SequencerService<C: SequencerContext>(PhantomData<C>);
 
 impl<C: SequencerContext> Service for SequencerService<C> {
     type State = SequencerServiceState<C>;
