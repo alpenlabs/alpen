@@ -9,6 +9,8 @@ use strata_primitives::OLBlockCommitment;
 use thiserror::Error;
 use toml::de;
 
+use crate::rpc::limits::PublicRpcLimitsError;
+
 #[derive(Debug, Error)]
 pub(crate) enum InitError {
     #[error("io: {0}")]
@@ -22,6 +24,9 @@ pub(crate) enum InitError {
 
     #[error("config: {0}")]
     MalformedConfig(#[from] ConfigError),
+
+    #[error("invalid public RPC limits: {0}")]
+    InvalidPublicRpcLimits(#[from] PublicRpcLimitsError),
 
     #[error("missing ASM params path in arguments")]
     MissingAsmParams,

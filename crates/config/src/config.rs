@@ -34,6 +34,15 @@ const DEFAULT_DB_RETRY_DELAY: u64 = 200;
 /// Default maximum number of headers returned in a single `getHeadersInRange` RPC query.
 const DEFAULT_MAX_HEADERS_RANGE: usize = 5_000;
 
+/// Default maximum number of JSON-RPC entries allowed in a single public batch request.
+pub const DEFAULT_RPC_MAX_BATCH_CALLS: u32 = 32;
+
+/// Default maximum request body size in bytes for the public JSON-RPC server (128 KiB).
+pub const DEFAULT_RPC_MAX_REQUEST_BODY_SIZE: u32 = 128 * 1024;
+
+/// Default maximum response body size in bytes for the public JSON-RPC server (10 MiB).
+pub const DEFAULT_RPC_MAX_RESPONSE_BODY_SIZE: u32 = 10 * 1024 * 1024;
+
 /// Default maximum transactions per block.
 const DEFAULT_MAX_TXS_PER_BLOCK: usize = 1000;
 
@@ -132,6 +141,27 @@ pub struct ClientConfig {
     /// Maximum number of headers returned in a single `getHeadersInRange` RPC query.
     #[serde(default = "default_max_headers_range")]
     pub max_headers_range: usize,
+
+    /// Maximum number of JSON-RPC entries allowed in a single public batch request.
+    ///
+    /// Set to `0` to disable batch requests on the public RPC server.
+    #[serde(default = "default_rpc_max_batch_calls")]
+    pub rpc_max_batch_calls: u32,
+
+    /// Optional maximum cumulative work units allowed in a single public batch request.
+    ///
+    /// When omitted, defaults to `max(rpc_max_batch_calls, 8)` (the heavy-method work cost)
+    /// while batching is enabled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rpc_max_batch_work: Option<u32>,
+
+    /// Maximum request body size in bytes for the public JSON-RPC server.
+    #[serde(default = "default_rpc_max_request_body_size")]
+    pub rpc_max_request_body_size: u32,
+
+    /// Maximum response body size in bytes for the public JSON-RPC server.
+    #[serde(default = "default_rpc_max_response_body_size")]
+    pub rpc_max_response_body_size: u32,
 }
 
 fn default_p2p_port() -> u16 {
@@ -168,6 +198,18 @@ fn default_db_retry_delay() -> u64 {
 
 fn default_max_headers_range() -> usize {
     DEFAULT_MAX_HEADERS_RANGE
+}
+
+fn default_rpc_max_batch_calls() -> u32 {
+    DEFAULT_RPC_MAX_BATCH_CALLS
+}
+
+fn default_rpc_max_request_body_size() -> u32 {
+    DEFAULT_RPC_MAX_REQUEST_BODY_SIZE
+}
+
+fn default_rpc_max_response_body_size() -> u32 {
+    DEFAULT_RPC_MAX_RESPONSE_BODY_SIZE
 }
 
 fn default_max_txs_per_block() -> usize {
@@ -721,6 +763,46 @@ mod test {
         let token = SecretString::from("test-token".to_string());
 
         assert_eq!(format!("{token:?}"), "SecretString(***)");
+    }
+
+    #[test]
+    fn test_client_config_public_rpc_limit_defaults() {
+        let toml_str = r#"
+            rpc_host = "0.0.0.0"
+            l2_blocks_fetch_limit = 1_000
+            db_retry_count = 5
+        "#;
+
+        let config: ClientConfig = toml::from_str(toml_str).unwrap();
+        assert_eq!(config.rpc_max_batch_calls, DEFAULT_RPC_MAX_BATCH_CALLS);
+        assert_eq!(config.rpc_max_batch_work, None);
+        assert_eq!(
+            config.rpc_max_request_body_size,
+            DEFAULT_RPC_MAX_REQUEST_BODY_SIZE
+        );
+        assert_eq!(
+            config.rpc_max_response_body_size,
+            DEFAULT_RPC_MAX_RESPONSE_BODY_SIZE
+        );
+    }
+
+    #[test]
+    fn test_client_config_public_rpc_limits_parse() {
+        let toml_str = r#"
+            rpc_host = "0.0.0.0"
+            l2_blocks_fetch_limit = 1_000
+            db_retry_count = 5
+            rpc_max_batch_calls = 64
+            rpc_max_batch_work = 96
+            rpc_max_request_body_size = 262_144
+            rpc_max_response_body_size = 20_971_520
+        "#;
+
+        let config: ClientConfig = toml::from_str(toml_str).unwrap();
+        assert_eq!(config.rpc_max_batch_calls, 64);
+        assert_eq!(config.rpc_max_batch_work, Some(96));
+        assert_eq!(config.rpc_max_request_body_size, 262_144);
+        assert_eq!(config.rpc_max_response_body_size, 20_971_520);
     }
 
     #[test]
