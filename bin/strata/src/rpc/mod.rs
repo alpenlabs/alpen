@@ -5,7 +5,7 @@ mod assembly_tests;
 mod auth;
 pub(crate) mod errors;
 pub(crate) mod history;
-mod limits;
+pub(crate) mod limits;
 mod node;
 #[cfg(test)]
 mod node_tests;
@@ -20,7 +20,7 @@ use jsonrpsee::{
     server::{ServerBuilder, ServerHandle},
     types::ErrorObjectOwned,
 };
-use limits::{PUBLIC_RPC_LIMITS, PublicRpcBatchBudgetLayer, PublicRpcLimits};
+use limits::{PublicRpcBatchBudgetLayer, PublicRpcLimits};
 use node::*;
 use provider::NodeRpcProvider;
 #[cfg(feature = "sequencer")]
@@ -71,6 +71,7 @@ struct RpcDeps {
     submit_rpc_bearer_token: Option<SecretString>,
     genesis_l1_block: L1BlockCommitment,
     max_headers_range: usize,
+    public_rpc_limits: PublicRpcLimits,
     history_archive: Option<HistoryArchive>,
     node_role: NodeRole,
     storage: Arc<NodeStorage>,
@@ -182,6 +183,8 @@ pub(crate) fn start_rpc(runctx: &RunContext) -> Result<()> {
         )
     });
 
+    let public_rpc_limits = PublicRpcLimits::from_client_config(&runctx.config().client)?;
+
     let deps = RpcDeps {
         history_archive: runctx.history_archive.clone(),
         rpc_host: runctx.config().client.rpc_host.clone(),
@@ -194,6 +197,7 @@ pub(crate) fn start_rpc(runctx: &RunContext) -> Result<()> {
         submit_rpc_bearer_token: runctx.config().client.submit_rpc_bearer_token.clone(),
         genesis_l1_block: runctx.asm_params().genesis.anchor.block,
         max_headers_range: runctx.config().client.max_headers_range,
+        public_rpc_limits,
         node_role: runctx.node_role(),
         storage: runctx.storage().clone(),
         status_channel: runctx.status_channel().clone(),
@@ -416,7 +420,7 @@ async fn spawn_public_rpc(deps: RpcDeps) -> Result<()> {
     let permissive_cors = rpc_permissive_cors_enabled()?;
     info!(%addr, "starting public RPC server");
     let (_, rpc_handle) =
-        start_public_rpc_server(&addr, permissive_cors, PUBLIC_RPC_LIMITS, module).await?;
+        start_public_rpc_server(&addr, permissive_cors, deps.public_rpc_limits, module).await?;
 
     rpc_handle.stopped().await;
 

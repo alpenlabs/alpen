@@ -14,41 +14,51 @@ use jsonrpsee::{
     },
 };
 use serde_json::json;
+use strata_config::{ClientConfig, DEFAULT_RPC_MAX_RESPONSE_BODY_SIZE};
+#[cfg(test)]
+use strata_config::{DEFAULT_RPC_MAX_BATCH_CALLS, DEFAULT_RPC_MAX_REQUEST_BODY_SIZE};
+use thiserror::Error;
 use tower::Layer;
 
-/// Maximum number of JSON-RPC entries allowed in a single public batch request.
+/// Maximum number of JSON-RPC entries allowed in a single public batch request by default.
 ///
 /// Enforced by `jsonrpsee` before per-entry deserialization or handler execution.
-pub(super) const PUBLIC_RPC_MAX_BATCH_CALLS: u32 = 32;
+#[cfg(test)]
+pub(super) const PUBLIC_RPC_MAX_BATCH_CALLS: u32 = DEFAULT_RPC_MAX_BATCH_CALLS;
 
-/// Maximum cumulative work units allowed in a single public batch request.
+/// Maximum cumulative work units allowed in a single public batch request by default.
 ///
 /// Matches [`PUBLIC_RPC_MAX_BATCH_CALLS`] so a batch can carry up to 32 standard
 /// lookups, up to 4 heavy range/scan queries, or any weighted combination within
 /// budget.
-pub(super) const PUBLIC_RPC_MAX_BATCH_WORK: u32 = 32;
+#[cfg(test)]
+pub(super) const PUBLIC_RPC_MAX_BATCH_WORK: u32 = DEFAULT_RPC_MAX_BATCH_CALLS;
 
 /// Work cost charged to single-item/status calls, notifications, unknown methods,
 /// and invalid batch entries.
 pub(super) const STANDARD_METHOD_WORK_COST: u32 = 1;
 
-/// Work cost charged to multi-block range queries and epoch-history scans.
+/// Work cost charged to multi-block range queries, ancestry walks, and epoch-history scans.
 pub(super) const HEAVY_METHOD_WORK_COST: u32 = 8;
 
-/// Maximum request body size in bytes for the public OL JSON-RPC server (128 KiB).
+/// Maximum request body size in bytes for the public OL JSON-RPC server by default (128 KiB).
 ///
 /// Public OL RPC methods are read-only queries with small fixed-size parameters
 /// (under ~256 bytes per call), so 128 KiB leaves ample headroom for a full
 /// 32-call batch while bounding pre-dispatch JSON parsing and allocation.
-pub(super) const PUBLIC_RPC_MAX_REQUEST_BODY_SIZE: u32 = 128 * 1024;
+#[cfg(test)]
+pub(super) const PUBLIC_RPC_MAX_REQUEST_BODY_SIZE: u32 = DEFAULT_RPC_MAX_REQUEST_BODY_SIZE;
 
-/// Maximum response body size in bytes for the public OL JSON-RPC server (10 MiB).
+/// Maximum response body size in bytes for the public OL JSON-RPC server by default (10 MiB).
 ///
 /// Explicitly preserves `jsonrpsee`'s 10 MiB response ceiling for single range
 /// responses while bounding aggregate batch responses via `BatchResponseBuilder`.
-pub(super) const PUBLIC_RPC_MAX_RESPONSE_BODY_SIZE: u32 = TEN_MB_SIZE_BYTES;
+pub(super) const PUBLIC_RPC_MAX_RESPONSE_BODY_SIZE: u32 = DEFAULT_RPC_MAX_RESPONSE_BODY_SIZE;
+
+const _: () = assert!(PUBLIC_RPC_MAX_RESPONSE_BODY_SIZE == TEN_MB_SIZE_BYTES);
 
 /// Default request and batch limits applied to the public OL JSON-RPC server.
+#[cfg(test)]
 pub(super) const PUBLIC_RPC_LIMITS: PublicRpcLimits = PublicRpcLimits {
     max_batch_calls: PUBLIC_RPC_MAX_BATCH_CALLS,
     max_batch_work: PUBLIC_RPC_MAX_BATCH_WORK,
@@ -56,9 +66,35 @@ pub(super) const PUBLIC_RPC_LIMITS: PublicRpcLimits = PublicRpcLimits {
     max_response_body_size: PUBLIC_RPC_MAX_RESPONSE_BODY_SIZE,
 };
 
+/// Errors produced when validating configured public RPC limits.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub(crate) enum PublicRpcLimitsError {
+    /// Configured request body size limit is zero.
+    #[error("client.rpc_max_request_body_size must be greater than 0")]
+    ZeroRequestBodySize,
+
+    /// Configured response body size limit is zero.
+    #[error("client.rpc_max_response_body_size must be greater than 0")]
+    ZeroResponseBodySize,
+
+    /// Configured batch work budget is smaller than a single heavy method's cost.
+    #[error("client.rpc_max_batch_work ({configured}) must be at least {minimum}")]
+    BatchWorkBelowHeavyCost { configured: u32, minimum: u32 },
+
+    /// Configured batch work budget cannot fit a full batch of standard calls.
+    #[error(
+        "client.rpc_max_batch_work ({max_batch_work}) must be at least \
+         client.rpc_max_batch_calls ({max_batch_calls})"
+    )]
+    BatchWorkBelowBatchCalls {
+        max_batch_work: u32,
+        max_batch_calls: u32,
+    },
+}
+
 /// Request-size, batch-size, and batch-work limits for the public OL JSON-RPC server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct PublicRpcLimits {
+pub(crate) struct PublicRpcLimits {
     max_batch_calls: u32,
     max_batch_work: u32,
     max_request_body_size: u32,
@@ -66,7 +102,53 @@ pub(super) struct PublicRpcLimits {
 }
 
 impl PublicRpcLimits {
-    /// Returns the maximum number of calls allowed per batch request.
+    /// Constructs validated public RPC limits from [`ClientConfig`].
+    pub(crate) fn from_client_config(client: &ClientConfig) -> Result<Self, PublicRpcLimitsError> {
+        if client.rpc_max_request_body_size == 0 {
+            return Err(PublicRpcLimitsError::ZeroRequestBodySize);
+        }
+        if client.rpc_max_response_body_size == 0 {
+            return Err(PublicRpcLimitsError::ZeroResponseBodySize);
+        }
+
+        let max_batch_work = if client.rpc_max_batch_calls == 0 {
+            if let Some(work) = client.rpc_max_batch_work
+                && work < HEAVY_METHOD_WORK_COST
+            {
+                return Err(PublicRpcLimitsError::BatchWorkBelowHeavyCost {
+                    configured: work,
+                    minimum: HEAVY_METHOD_WORK_COST,
+                });
+            }
+            0
+        } else {
+            match client.rpc_max_batch_work {
+                None => client.rpc_max_batch_calls.max(HEAVY_METHOD_WORK_COST),
+                Some(work) if work < HEAVY_METHOD_WORK_COST => {
+                    return Err(PublicRpcLimitsError::BatchWorkBelowHeavyCost {
+                        configured: work,
+                        minimum: HEAVY_METHOD_WORK_COST,
+                    });
+                }
+                Some(work) if work < client.rpc_max_batch_calls => {
+                    return Err(PublicRpcLimitsError::BatchWorkBelowBatchCalls {
+                        max_batch_work: work,
+                        max_batch_calls: client.rpc_max_batch_calls,
+                    });
+                }
+                Some(work) => work,
+            }
+        };
+
+        Ok(Self {
+            max_batch_calls: client.rpc_max_batch_calls,
+            max_batch_work,
+            max_request_body_size: client.rpc_max_request_body_size,
+            max_response_body_size: client.rpc_max_response_body_size,
+        })
+    }
+
+    /// Returns the maximum number of calls allowed per batch request (`0` disables batches).
     #[cfg(test)]
     pub(super) fn max_batch_calls(self) -> u32 {
         self.max_batch_calls
@@ -83,10 +165,21 @@ impl PublicRpcLimits {
         self.max_request_body_size
     }
 
+    /// Returns the maximum response body size in bytes.
+    #[cfg(test)]
+    pub(super) fn max_response_body_size(self) -> u32 {
+        self.max_response_body_size
+    }
+
     /// Builds a [`ServerConfig`] enforcing these transport and batch-size limits.
     pub(super) fn server_config(self) -> ServerConfig {
+        let batch_config = if self.max_batch_calls == 0 {
+            BatchRequestConfig::Disabled
+        } else {
+            BatchRequestConfig::Limit(self.max_batch_calls)
+        };
         ServerConfig::builder()
-            .set_batch_request_config(BatchRequestConfig::Limit(self.max_batch_calls))
+            .set_batch_request_config(batch_config)
             .max_request_body_size(self.max_request_body_size)
             .max_response_body_size(self.max_response_body_size)
             .build()
@@ -298,7 +391,10 @@ mod tests {
     use jsonrpsee::{
         RpcModule,
         server::ServerHandle,
-        types::error::{INVALID_REQUEST_CODE, OVERSIZED_REQUEST_CODE},
+        types::error::{
+            BATCHES_NOT_SUPPORTED_CODE, INVALID_REQUEST_CODE, OVERSIZED_REQUEST_CODE,
+            TOO_BIG_BATCH_RESPONSE_CODE,
+        },
     };
     use serde_json::{Value, json};
     use tokio::{
@@ -319,6 +415,10 @@ mod tests {
 
     impl CountingRpcServer {
         async fn start() -> Self {
+            Self::start_with_limits(PUBLIC_RPC_LIMITS).await
+        }
+
+        async fn start_with_limits(limits: PublicRpcLimits) -> Self {
             let standard_calls = Arc::new(AtomicUsize::new(0));
             let heavy_calls = Arc::new(AtomicUsize::new(0));
 
@@ -339,10 +439,9 @@ mod tests {
                 })
                 .expect("register heavy test method");
 
-            let (addr, handle) =
-                start_public_rpc_server("127.0.0.1:0", false, PUBLIC_RPC_LIMITS, module)
-                    .await
-                    .expect("start public RPC test server");
+            let (addr, handle) = start_public_rpc_server("127.0.0.1:0", false, limits, module)
+                .await
+                .expect("start public RPC test server");
 
             Self {
                 addr,
@@ -790,5 +889,174 @@ mod tests {
         assert_eq!(server.standard_count(), 2);
 
         server.stop();
+    }
+
+    fn default_test_client_config() -> ClientConfig {
+        toml::from_str(
+            r#"
+            rpc_host = "127.0.0.1"
+            l2_blocks_fetch_limit = 1_000
+            db_retry_count = 5
+            "#,
+        )
+        .expect("default client config should parse")
+    }
+
+    #[test]
+    fn public_rpc_limits_from_client_config_defaults_and_overrides() {
+        let defaults = default_test_client_config();
+        let limits = PublicRpcLimits::from_client_config(&defaults).unwrap();
+        assert_eq!(limits, PUBLIC_RPC_LIMITS);
+        assert_eq!(
+            limits.max_response_body_size(),
+            PUBLIC_RPC_MAX_RESPONSE_BODY_SIZE
+        );
+
+        // Raising rpc_max_batch_calls without setting rpc_max_batch_work scales the work budget.
+        let mut raised = default_test_client_config();
+        raised.rpc_max_batch_calls = 64;
+        let raised_limits = PublicRpcLimits::from_client_config(&raised).unwrap();
+        assert_eq!(raised_limits.max_batch_calls(), 64);
+        assert_eq!(raised_limits.max_batch_work(), 64);
+
+        // Lowering rpc_max_batch_calls below HEAVY_METHOD_WORK_COST keeps a 1-call heavy batch
+        // executable when rpc_max_batch_work is omitted.
+        let mut small = default_test_client_config();
+        small.rpc_max_batch_calls = 4;
+        let small_limits = PublicRpcLimits::from_client_config(&small).unwrap();
+        assert_eq!(small_limits.max_batch_calls(), 4);
+        assert_eq!(small_limits.max_batch_work(), HEAVY_METHOD_WORK_COST);
+
+        // Explicit rpc_max_batch_calls = 0 disables batching even if rpc_max_batch_work is set.
+        let mut disabled = default_test_client_config();
+        disabled.rpc_max_batch_calls = 0;
+        disabled.rpc_max_batch_work = Some(32);
+        let disabled_limits = PublicRpcLimits::from_client_config(&disabled).unwrap();
+        assert_eq!(disabled_limits.max_batch_calls(), 0);
+        assert_eq!(disabled_limits.max_batch_work(), 0);
+    }
+
+    #[test]
+    fn public_rpc_limits_from_client_config_rejects_invalid_values() {
+        let mut zero_req = default_test_client_config();
+        zero_req.rpc_max_request_body_size = 0;
+        assert_eq!(
+            PublicRpcLimits::from_client_config(&zero_req),
+            Err(PublicRpcLimitsError::ZeroRequestBodySize)
+        );
+
+        let mut zero_resp = default_test_client_config();
+        zero_resp.rpc_max_response_body_size = 0;
+        assert_eq!(
+            PublicRpcLimits::from_client_config(&zero_resp),
+            Err(PublicRpcLimitsError::ZeroResponseBodySize)
+        );
+
+        let mut low_work = default_test_client_config();
+        low_work.rpc_max_batch_calls = 4;
+        low_work.rpc_max_batch_work = Some(HEAVY_METHOD_WORK_COST - 1);
+        assert_eq!(
+            PublicRpcLimits::from_client_config(&low_work),
+            Err(PublicRpcLimitsError::BatchWorkBelowHeavyCost {
+                configured: HEAVY_METHOD_WORK_COST - 1,
+                minimum: HEAVY_METHOD_WORK_COST,
+            })
+        );
+
+        let mut disabled_zero_work = default_test_client_config();
+        disabled_zero_work.rpc_max_batch_calls = 0;
+        disabled_zero_work.rpc_max_batch_work = Some(0);
+        assert_eq!(
+            PublicRpcLimits::from_client_config(&disabled_zero_work),
+            Err(PublicRpcLimitsError::BatchWorkBelowHeavyCost {
+                configured: 0,
+                minimum: HEAVY_METHOD_WORK_COST,
+            })
+        );
+
+        let mut work_below_calls = default_test_client_config();
+        work_below_calls.rpc_max_batch_calls = 32;
+        work_below_calls.rpc_max_batch_work = Some(16);
+        assert_eq!(
+            PublicRpcLimits::from_client_config(&work_below_calls),
+            Err(PublicRpcLimitsError::BatchWorkBelowBatchCalls {
+                max_batch_work: 16,
+                max_batch_calls: 32,
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn http_enforces_configured_batch_disabled_and_custom_limits() {
+        // Batching disabled via rpc_max_batch_calls = 0.
+        let mut disabled_cfg = default_test_client_config();
+        disabled_cfg.rpc_max_batch_calls = 0;
+        let disabled_server = CountingRpcServer::start_with_limits(
+            PublicRpcLimits::from_client_config(&disabled_cfg).unwrap(),
+        )
+        .await;
+
+        let batch = Value::Array(vec![rpc_call(1, "strata_protocolVersion")]);
+        let (status, payload) = post_json(disabled_server.addr, &batch.to_string()).await;
+        assert_eq!(status, 200);
+        assert_eq!(payload["error"]["code"], json!(BATCHES_NOT_SUPPORTED_CODE));
+        assert_eq!(disabled_server.standard_count(), 0);
+
+        let single = rpc_call(2, "strata_protocolVersion");
+        let (status, payload) = post_json(disabled_server.addr, &single.to_string()).await;
+        assert_eq!(status, 200);
+        assert_eq!(payload["result"], json!(1));
+        assert_eq!(disabled_server.standard_count(), 1);
+        disabled_server.stop();
+
+        // Custom batch, work, request-body, and response-body limits.
+        let mut custom_cfg = default_test_client_config();
+        custom_cfg.rpc_max_batch_calls = 2;
+        custom_cfg.rpc_max_batch_work = Some(16);
+        custom_cfg.rpc_max_request_body_size = 512;
+        custom_cfg.rpc_max_response_body_size = 90;
+        let custom_server = CountingRpcServer::start_with_limits(
+            PublicRpcLimits::from_client_config(&custom_cfg).unwrap(),
+        )
+        .await;
+
+        // 3 calls exceed custom cap of 2 before execution.
+        let over_cap = Value::Array(vec![
+            rpc_call(1, "strata_protocolVersion"),
+            rpc_call(2, "strata_protocolVersion"),
+            rpc_call(3, "strata_protocolVersion"),
+        ]);
+        let (status, payload) = post_json(custom_server.addr, &over_cap.to_string()).await;
+        assert_eq!(status, 200);
+        assert_eq!(payload["error"]["code"], json!(TOO_BIG_BATCH_REQUEST_CODE));
+        assert_eq!(custom_server.standard_count(), 0);
+
+        // 2 heavy calls fit custom work budget of 16 (and 90-byte response budget).
+        let heavy_ok = Value::Array(vec![
+            rpc_call(1, "strata_getRawBlocksRange"),
+            rpc_call(2, "strata_getRawBlocksRange"),
+        ]);
+        let (status, payload) = post_json(custom_server.addr, &heavy_ok.to_string()).await;
+        assert_eq!(status, 200);
+        assert_eq!(payload.as_array().unwrap().len(), 2);
+        assert_eq!(custom_server.heavy_count(), 2);
+
+        // Request body > 512 bytes rejected with 413 before execution.
+        let base = rpc_call(1, "strata_protocolVersion").to_string();
+        let oversized = format!("{}{base}", " ".repeat(513 - base.len()));
+        let (status, payload) = post_json(custom_server.addr, &oversized).await;
+        assert_eq!(status, 413);
+        assert_eq!(payload["error"]["code"], json!(OVERSIZED_REQUEST_CODE));
+        assert_eq!(custom_server.standard_count(), 0);
+
+        // Batch response > 90 bytes rejected with TOO_BIG_BATCH_RESPONSE_CODE.
+        let large_id_batch = Value::Array(vec![
+            json!({"jsonrpc": "2.0", "id": "a".repeat(30), "method": "strata_protocolVersion", "params": []}),
+            json!({"jsonrpc": "2.0", "id": "b".repeat(30), "method": "strata_protocolVersion", "params": []}),
+        ]);
+        let (status, payload) = post_json(custom_server.addr, &large_id_batch.to_string()).await;
+        assert_eq!(status, 200);
+        assert_eq!(payload["error"]["code"], json!(TOO_BIG_BATCH_RESPONSE_CODE));
+        custom_server.stop();
     }
 }

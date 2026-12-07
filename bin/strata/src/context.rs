@@ -28,7 +28,12 @@ use tokio::runtime::Handle;
 use tracing::{info, warn};
 
 use crate::{
-    args::*, config::*, errors::*, genesis::init_ol_genesis, init_db, rpc::history::HistoryArchive,
+    args::*,
+    config::*,
+    errors::*,
+    genesis::init_ol_genesis,
+    init_db,
+    rpc::{history::HistoryArchive, limits::PublicRpcLimits},
     run_context::NodeRole,
 };
 
@@ -207,6 +212,8 @@ fn validate_config(config: Config) -> Result<Config, InitError> {
             "sequencer.toml",
         )));
     }
+
+    PublicRpcLimits::from_client_config(&config.client)?;
 
     Ok(config)
 }
@@ -981,5 +988,37 @@ mod tests {
 
         let error = super::validate_config(config).unwrap_err();
         assert!(matches!(error, InitError::MalformedConfig(_)));
+    }
+
+    #[test]
+    fn validate_config_rejects_invalid_public_rpc_limits() {
+        let mut zero_req = fullnode_config();
+        zero_req.client.rpc_max_request_body_size = 0;
+        assert!(matches!(
+            super::validate_config(zero_req),
+            Err(InitError::InvalidPublicRpcLimits(_))
+        ));
+
+        let mut incoherent_work = fullnode_config();
+        incoherent_work.client.rpc_max_batch_calls = 64;
+        incoherent_work.client.rpc_max_batch_work = Some(32);
+        assert!(matches!(
+            super::validate_config(incoherent_work),
+            Err(InitError::InvalidPublicRpcLimits(_))
+        ));
+    }
+
+    #[test]
+    fn validate_config_accepts_custom_public_rpc_limits() {
+        let mut custom = fullnode_config();
+        custom.client.rpc_max_batch_calls = 64;
+        custom.client.rpc_max_batch_work = Some(96);
+        custom.client.rpc_max_request_body_size = 256 * 1024;
+        custom.client.rpc_max_response_body_size = 20 * 1024 * 1024;
+        super::validate_config(custom).unwrap();
+
+        let mut disabled = fullnode_config();
+        disabled.client.rpc_max_batch_calls = 0;
+        super::validate_config(disabled).unwrap();
     }
 }

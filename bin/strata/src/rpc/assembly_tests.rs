@@ -26,7 +26,7 @@ use strata_storage::{NodeStorage, create_node_storage, test_runtime_handle};
 use super::{
     RpcDeps, build_public_rpc_module, build_submit_rpc_module,
     errors::{FINALIZED_CLIENT_STATE_UNAVAILABLE_CODE, INTERNAL_ERROR_CODE, INVALID_PARAMS_CODE},
-    limits::{PUBLIC_RPC_METHOD_TIERS, classify_public_rpc_method},
+    limits::{PUBLIC_RPC_LIMITS, PUBLIC_RPC_METHOD_TIERS, classify_public_rpc_method},
     provider::NodeRpcProvider,
 };
 use crate::run_context::NodeRole;
@@ -189,6 +189,7 @@ impl RpcFixture {
             submit_rpc_bearer_token: None,
             genesis_l1_block: self.genesis_l1,
             max_headers_range: 100,
+            public_rpc_limits: PUBLIC_RPC_LIMITS,
             history_archive: None,
             node_role,
             storage: self.storage.clone(),

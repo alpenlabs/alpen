@@ -3,6 +3,11 @@ asm_execution = "docker/configs/dev/asm-execution-params.json"
 [client]
 rpc_host = "127.0.0.1"
 rpc_port = 8432
+# Public RPC batch and payload size limits (defaults shown):
+# rpc_max_batch_calls = 32
+# rpc_max_batch_work = 32
+# rpc_max_request_body_size = 131_072
+# rpc_max_response_body_size = 10_485_760
 admin_rpc_host = "127.0.0.1"
 admin_rpc_port = 8434
 admin_rpc_bearer_token = "dev-only-change-me"
