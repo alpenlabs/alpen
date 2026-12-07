@@ -179,6 +179,7 @@ pub(crate) fn start_rpc(runctx: &RunContext) -> Result<()> {
             fcm_handle,
             Arc::new(CheckpointSequencerKeyProvider::new(
                 runctx.storage().clone(),
+                runctx.asm_params().genesis.anchor.block,
             )),
         )
     });

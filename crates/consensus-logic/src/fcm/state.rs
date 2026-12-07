@@ -9,10 +9,9 @@ use metrics::{counter, gauge};
 use strata_identifiers::{Epoch, Slot};
 use strata_ol_chain_types_v1::OLBlockHeaderV1;
 use strata_ol_state_container::OLStateContainer;
-use strata_predicate::PredicateKey;
 use strata_primitives::{EpochCommitment, OLBlockCommitment, OLBlockId};
 use strata_service::ServiceState;
-use tokio::time::sleep;
+use tokio::{sync::watch, time::sleep};
 use tracing::{debug, warn};
 
 use crate::{
@@ -26,12 +25,11 @@ type CanonicalSuffix = Vec<OLBlockId>;
 
 /// Runtime container for the FCM service.
 ///
-/// `sequencer_predicate` is immutable launch configuration. The mutable
-/// fork-choice state lives in [`FcmInnerState`].
+/// The mutable fork-choice state lives in [`FcmInnerState`].
 pub(crate) struct FcmServiceState<C: FcmContext> {
     ctx: Arc<C>,
-    sequencer_predicate: PredicateKey,
     inner_state: FcmInnerState,
+    deferred_retry_tx: Option<watch::Sender<bool>>,
 }
 
 impl<C: FcmContext> FcmServiceState<C> {
@@ -161,6 +159,52 @@ impl<C: FcmContext> FcmServiceState<C> {
 
     pub(crate) fn take_startup_replay_candidates(&mut self) -> Vec<OLBlockId> {
         mem::take(&mut self.inner_state.startup_replay_candidates)
+    }
+
+    pub(crate) fn with_deferred_retry_notifier(mut self, tx: watch::Sender<bool>) -> Self {
+        self.deferred_retry_tx = Some(tx);
+        self.sync_deferred_retry_notifier();
+        self
+    }
+
+    pub(crate) fn has_deferred_blocks(&self) -> bool {
+        !self.inner_state.deferred_blocks.is_empty()
+    }
+
+    pub(crate) fn deferred_block_count(&self) -> usize {
+        self.inner_state.deferred_blocks.len()
+    }
+
+    pub(crate) fn peek_deferred_block(&self) -> Option<(Slot, OLBlockId)> {
+        self.inner_state.deferred_blocks.first().copied()
+    }
+
+    /// Queues a block whose sequencer-predicate lookup failed transiently for
+    /// automatic retry in ascending slot order.
+    pub(crate) fn defer_block(&mut self, slot: Slot, blkid: OLBlockId) {
+        if self.inner_state.deferred_blocks.insert((slot, blkid)) {
+            self.sync_deferred_retry_notifier();
+        }
+    }
+
+    pub(crate) fn remove_deferred_block(&mut self, slot: Slot, blkid: OLBlockId) {
+        if self.inner_state.deferred_blocks.remove(&(slot, blkid)) {
+            self.sync_deferred_retry_notifier();
+        }
+    }
+
+    fn sync_deferred_retry_notifier(&self) {
+        if let Some(tx) = &self.deferred_retry_tx {
+            let has_deferred = !self.inner_state.deferred_blocks.is_empty();
+            tx.send_if_modified(|current| {
+                if *current != has_deferred {
+                    *current = has_deferred;
+                    true
+                } else {
+                    false
+                }
+            });
+        }
     }
 
     pub(crate) fn chain_tracker_mut(&mut self) -> &mut UnfinalizedBlockTracker {
@@ -305,24 +349,16 @@ impl<C: FcmContext> FcmServiceState<C> {
 }
 
 impl<C: FcmContext> FcmServiceState<C> {
-    pub(crate) fn new(
-        ctx: Arc<C>,
-        sequencer_predicate: PredicateKey,
-        inner_state: FcmInnerState,
-    ) -> Self {
+    pub(crate) fn new(ctx: Arc<C>, inner_state: FcmInnerState) -> Self {
         Self {
             ctx,
-            sequencer_predicate,
             inner_state,
+            deferred_retry_tx: None,
         }
     }
 
     pub(crate) fn ctx(&self) -> &C {
         self.ctx.as_ref()
-    }
-
-    pub(crate) fn sequencer_predicate(&self) -> &PredicateKey {
-        &self.sequencer_predicate
     }
 }
 
@@ -353,6 +389,10 @@ pub(crate) struct FcmInnerState {
     /// never pruned. Startup replay rebuilds it, as it replays parents before
     /// their children.
     upgrade_blocked: HashSet<OLBlockId>,
+    /// Blocks left unchecked because resolving the active sequencer predicate
+    /// failed transiently, ordered by `(slot, blkid)` so parents retry before
+    /// children.
+    deferred_blocks: BTreeSet<(Slot, OLBlockId)>,
 }
 
 impl FcmInnerState {
@@ -371,6 +411,7 @@ impl FcmInnerState {
             startup_replay_candidates,
             epochs_pending_finalization: VecDeque::new(),
             upgrade_blocked: HashSet::new(),
+            deferred_blocks: BTreeSet::new(),
         }
     }
 }
@@ -399,10 +440,8 @@ fn validate_tip_header(expected: OLBlockCommitment, header: &OLBlockHeaderV1) ->
     Ok(())
 }
 
-/// Creates the forkchoice manager state from the FCM context and sequencer
-/// predicate.
+/// Creates the forkchoice manager state from the FCM context.
 pub(crate) async fn init_fcm_service_state<C: FcmContext>(
-    sequencer_predicate: PredicateKey,
     fcm_ctx: Arc<C>,
 ) -> anyhow::Result<FcmServiceState<C>> {
     // Load data about the last finalized block so we can use that to initialize
@@ -477,11 +516,7 @@ pub(crate) async fn init_fcm_service_state<C: FcmContext>(
     gauge!("strata_fcm_pending_epochs").set(0.0);
 
     // Actually assemble the forkchoice manager state.
-    Ok(FcmServiceState::new(
-        fcm_ctx,
-        sequencer_predicate,
-        fcm_inner,
-    ))
+    Ok(FcmServiceState::new(fcm_ctx, fcm_inner))
 }
 
 /// Determines the starting chain tip by choosing the highest-slot tip.

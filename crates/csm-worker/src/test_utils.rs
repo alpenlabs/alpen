@@ -4,7 +4,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use bitcoin::Block;
 use strata_asm_checkpoint_types::CheckpointPayload;
-use strata_asm_common::AuxData;
+use strata_asm_common::{AnchorState, AuxData};
 use strata_csm_types::{CheckpointL1Ref, ClientState, ClientUpdateOutput};
 use strata_db_types::asm::AsmExecOutput;
 use strata_identifiers::Epoch;
@@ -28,6 +28,8 @@ enum L1Fetch {
     Unset,
     /// Return an error on any blockid.
     Fail,
+    /// Serve preconfigured blocks by blockid.
+    Blocks(HashMap<L1BlockId, Block>),
 }
 
 /// Test context backed by a real `NodeStorage` and `StatusChannel`.
@@ -40,6 +42,10 @@ pub(crate) struct StubCtx {
     l1_fetch: L1Fetch,
     /// Canonical ASM states keyed by L1 height, used to serve gap-fill walks.
     canonical_asm_states: HashMap<L1Height, (L1BlockId, AsmExecOutput)>,
+    /// Anchor-only ASM states keyed by L1 height (e.g. genesis without logs).
+    canonical_anchor_states: HashMap<L1Height, (L1BlockId, AnchorState)>,
+    /// Preconfigured ASM aux data keyed by block commitment.
+    aux_data: HashMap<L1BlockCommitment, AuxData>,
     /// Canonical block ids keyed by L1 height, for fork-detection lookups that
     /// don't need a full ASM state.
     canonical_blocks: HashMap<L1Height, L1BlockId>,
@@ -67,6 +73,8 @@ impl StubCtx {
             genesis_l1_block,
             l1_fetch: L1Fetch::Unset,
             canonical_asm_states: HashMap::new(),
+            canonical_anchor_states: HashMap::new(),
+            aux_data: HashMap::new(),
             canonical_blocks: HashMap::new(),
             canonical_fail_height: None,
             fail_client_state_update: false,
@@ -76,6 +84,38 @@ impl StubCtx {
     /// Configures `get_l1_block` to return an error on any blockid.
     pub(crate) fn with_l1_fetch_failure(mut self) -> Self {
         self.l1_fetch = L1Fetch::Fail;
+        self
+    }
+
+    /// Registers an L1 block to be returned by `get_l1_block`.
+    pub(crate) fn with_l1_block(mut self, blockid: L1BlockId, block: Block) -> Self {
+        match &mut self.l1_fetch {
+            L1Fetch::Blocks(blocks) => {
+                blocks.insert(blockid, block);
+            }
+            _ => {
+                let mut blocks = HashMap::new();
+                blocks.insert(blockid, block);
+                self.l1_fetch = L1Fetch::Blocks(blocks);
+            }
+        }
+        self
+    }
+
+    /// Registers an anchor-only ASM state (without logs) at `height`.
+    pub(crate) fn with_canonical_anchor_state(
+        mut self,
+        height: L1Height,
+        blkid: L1BlockId,
+        anchor: AnchorState,
+    ) -> Self {
+        self.canonical_anchor_states.insert(height, (blkid, anchor));
+        self
+    }
+
+    /// Registers ASM aux data for `block`.
+    pub(crate) fn with_aux_data(mut self, block: L1BlockCommitment, aux_data: AuxData) -> Self {
+        self.aux_data.insert(block, aux_data);
         self
     }
 
@@ -181,6 +221,15 @@ impl CsmWorkerContext for StubCtx {
                 blockid: *blockid,
                 cause: "simulated L1 fetch failure".to_string(),
             }),
+            L1Fetch::Blocks(blocks) => {
+                blocks
+                    .get(blockid)
+                    .cloned()
+                    .ok_or_else(|| CsmWorkerError::MissingData {
+                        what: "test L1 block",
+                        detail: blockid.to_string(),
+                    })
+            }
         }
     }
 
@@ -203,11 +252,32 @@ impl CsmWorkerContext for StubCtx {
             })
     }
 
+    fn get_asm_anchor_state(&self, block: &L1BlockCommitment) -> CsmWorkerResult<AnchorState> {
+        if let Some((_, anchor)) = self
+            .canonical_anchor_states
+            .get(&block.height())
+            .filter(|(blkid, _)| blkid == block.blkid())
+        {
+            return Ok(anchor.clone());
+        }
+        self.canonical_asm_states
+            .get(&block.height())
+            .filter(|(blkid, _)| blkid == block.blkid())
+            .map(|(_, state)| state.state().clone())
+            .ok_or_else(|| CsmWorkerError::MissingData {
+                what: "test ASM anchor state",
+                detail: block.to_string(),
+            })
+    }
+
     fn get_aux_data(&self, block: &L1BlockCommitment) -> CsmWorkerResult<AuxData> {
-        Err(CsmWorkerError::MissingData {
-            what: "test ASM aux data",
-            detail: format!("{block}; tests that need aux data should use end-to-end fixtures"),
-        })
+        self.aux_data
+            .get(block)
+            .cloned()
+            .ok_or_else(|| CsmWorkerError::MissingData {
+                what: "test ASM aux data",
+                detail: format!("{block}; tests that need aux data should use end-to-end fixtures"),
+            })
     }
 
     fn get_canonical_l1_block(

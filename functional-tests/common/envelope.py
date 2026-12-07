@@ -6,6 +6,18 @@ the reveal tapscript.
 """
 
 
+def extract_envelope_pubkey(script: bytes) -> bytes | None:
+    """Extract the 32-byte x-only pubkey from a reveal tapscript prefix.
+
+    Tapscript shape:
+        <0x20> <pubkey(32)> OP_CHECKSIG(0xAC) OP_FALSE OP_IF <payload_bytes> OP_ENDIF
+    """
+    OP_PUSHBYTES_32, OP_CHECKSIG = 0x20, 0xAC
+    if len(script) < 34 or script[0] != OP_PUSHBYTES_32 or script[33] != OP_CHECKSIG:
+        return None
+    return script[1:33]
+
+
 def extract_envelope_payload(script: bytes) -> bytes | None:
     """Extract the payload from a reveal tapscript.
 

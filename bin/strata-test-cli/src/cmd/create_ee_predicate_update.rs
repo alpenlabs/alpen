@@ -23,13 +23,15 @@ use bdk_wallet::{
 use serde_json::{json, Value};
 use strata_asm_proto_admin_txs::{
     actions::{
-        updates::{EeStfVkUpdate, OlStfVkUpdate},
+        updates::{EeStfVkUpdate, OlStfVkUpdate, SequencerUpdate},
         MultisigAction, UpdateAction,
     },
     parser::SignedPayload,
     test_utils::create_signature_set,
 };
 use strata_cli_common::errors::{DisplayableError, DisplayedError};
+use strata_crypto::EvenPublicKey;
+use strata_identifiers::Buf32;
 use strata_l1_envelope_fmt::EnvelopeScriptBuilder;
 use strata_l1_txfmt::ParseConfig;
 use strata_predicate::PredicateKey;
@@ -113,8 +115,50 @@ pub struct CreateCheckpointPredicateUpdateArgs {
     pub commit_output_sats: u64,
 }
 
+/// Broadcast a sequencer key admin update.
+#[derive(FromArgs, PartialEq, Debug)]
+#[argh(subcommand, name = "create-sequencer-key-update")]
+pub struct CreateSequencerKeyUpdateArgs {
+    /// update sequence number (use 1 for the first update, then increment)
+    #[argh(option)]
+    pub seq_no: u64,
+
+    /// target sequencer x-only public key (64 hex characters)
+    #[argh(option, from_str_fn(parse_even_pubkey))]
+    pub sequencer_pubkey: EvenPublicKey,
+
+    /// admin xpriv used to sign the update action
+    #[argh(option)]
+    pub admin_xpriv: String,
+
+    /// bitcoin RPC URL
+    #[argh(option)]
+    pub btc_url: String,
+
+    /// bitcoin RPC username
+    #[argh(option)]
+    pub btc_user: String,
+
+    /// bitcoin RPC password
+    #[argh(option)]
+    pub btc_password: String,
+
+    /// fee rate in sat/vB for commit/reveal txs (default 2)
+    #[argh(option, default = "2")]
+    pub fee_rate: u64,
+
+    /// commit output value in sats (default 20000)
+    #[argh(option, default = "20_000")]
+    pub commit_output_sats: u64,
+}
+
 fn parse_predicate_key(value: &str) -> Result<PredicateKey, String> {
     serde_json::from_value(Value::String(value.to_owned())).map_err(|e| e.to_string())
+}
+
+fn parse_even_pubkey(value: &str) -> Result<EvenPublicKey, String> {
+    let xonly = XOnlyPublicKey::from_str(value.trim()).map_err(|e| e.to_string())?;
+    EvenPublicKey::try_from(Buf32::from(xonly.serialize())).map_err(|e| e.to_string())
 }
 
 /// Minimum non-dust value for the reveal output.
@@ -122,58 +166,66 @@ const MIN_REVEAL_OUTPUT_SATS: u64 = 546;
 const DEFAULT_RETRY_COUNT: usize = 5;
 const RETRY_SLEEP_MS: u64 = 200;
 
-#[derive(Clone, Copy, Debug)]
-enum PredicateUpdateTarget {
-    EeStfVk,
-    OlStfVk,
-}
-
 #[derive(Debug)]
-struct PredicateUpdateRequest {
+struct AdminUpdateRequest {
     seq_no: u64,
-    predicate: PredicateKey,
+    action: MultisigAction,
     admin_xpriv: String,
     btc_url: String,
     btc_user: String,
     btc_password: String,
     fee_rate: u64,
     commit_output_sats: u64,
-    target: PredicateUpdateTarget,
 }
 
 pub(crate) fn create_ee_predicate_update(
     args: CreateEePredicateUpdateArgs,
 ) -> Result<(), DisplayedError> {
-    create_predicate_update(PredicateUpdateRequest {
+    create_admin_update(AdminUpdateRequest {
         seq_no: args.seq_no,
-        predicate: args.predicate,
+        action: MultisigAction::Update(UpdateAction::EeStfVk(EeStfVkUpdate::new(args.predicate))),
         admin_xpriv: args.admin_xpriv,
         btc_url: args.btc_url,
         btc_user: args.btc_user,
         btc_password: args.btc_password,
         fee_rate: args.fee_rate,
         commit_output_sats: args.commit_output_sats,
-        target: PredicateUpdateTarget::EeStfVk,
     })
 }
 
 pub(crate) fn create_checkpoint_predicate_update(
     args: CreateCheckpointPredicateUpdateArgs,
 ) -> Result<(), DisplayedError> {
-    create_predicate_update(PredicateUpdateRequest {
+    create_admin_update(AdminUpdateRequest {
         seq_no: args.seq_no,
-        predicate: args.predicate,
+        action: MultisigAction::Update(UpdateAction::OlStfVk(OlStfVkUpdate::new(args.predicate))),
         admin_xpriv: args.admin_xpriv,
         btc_url: args.btc_url,
         btc_user: args.btc_user,
         btc_password: args.btc_password,
         fee_rate: args.fee_rate,
         commit_output_sats: args.commit_output_sats,
-        target: PredicateUpdateTarget::OlStfVk,
     })
 }
 
-fn create_predicate_update(args: PredicateUpdateRequest) -> Result<(), DisplayedError> {
+pub(crate) fn create_sequencer_key_update(
+    args: CreateSequencerKeyUpdateArgs,
+) -> Result<(), DisplayedError> {
+    create_admin_update(AdminUpdateRequest {
+        seq_no: args.seq_no,
+        action: MultisigAction::Update(UpdateAction::Sequencer(SequencerUpdate::new(
+            args.sequencer_pubkey,
+        ))),
+        admin_xpriv: args.admin_xpriv,
+        btc_url: args.btc_url,
+        btc_user: args.btc_user,
+        btc_password: args.btc_password,
+        fee_rate: args.fee_rate,
+        commit_output_sats: args.commit_output_sats,
+    })
+}
+
+fn create_admin_update(args: AdminUpdateRequest) -> Result<(), DisplayedError> {
     let (commit_tx, reveal_tx) =
         build_admin_commit_reveal_pair(&args).internal_error("failed to build admin tx pair")?;
 
@@ -203,7 +255,7 @@ fn create_predicate_update(args: PredicateUpdateRequest) -> Result<(), Displayed
 
 // TODO(STR-3191): deduplicate envelope commit/reveal transaction
 fn build_admin_commit_reveal_pair(
-    args: &PredicateUpdateRequest,
+    args: &AdminUpdateRequest,
 ) -> anyhow::Result<(Transaction, Transaction)> {
     if args.commit_output_sats <= MIN_REVEAL_OUTPUT_SATS {
         bail!("commit_output_sats must be > {MIN_REVEAL_OUTPUT_SATS}");
@@ -212,7 +264,7 @@ fn build_admin_commit_reveal_pair(
     let xpriv = Xpriv::from_str(&args.admin_xpriv).context("invalid admin xpriv")?;
     let admin_secret_key = xpriv.private_key;
 
-    let action = build_predicate_update_action(args.predicate.clone(), args.target);
+    let action = args.action.clone();
     let signed_payload = create_signed_payload(action.clone(), args.seq_no, &admin_secret_key);
 
     let envelope_bytes = signed_payload.into_envelope_bytes();
@@ -287,17 +339,6 @@ fn build_admin_commit_reveal_pair(
     )?;
 
     Ok((commit_tx, reveal_tx))
-}
-
-fn build_predicate_update_action(
-    key: PredicateKey,
-    target: PredicateUpdateTarget,
-) -> MultisigAction {
-    let update = match target {
-        PredicateUpdateTarget::EeStfVk => UpdateAction::EeStfVk(EeStfVkUpdate::new(key)),
-        PredicateUpdateTarget::OlStfVk => UpdateAction::OlStfVk(OlStfVkUpdate::new(key)),
-    };
-    MultisigAction::Update(update)
 }
 
 fn create_signed_payload(
@@ -458,4 +499,22 @@ fn broadcast_reveal_with_retry(client: &Client, reveal_tx: &Transaction) -> anyh
     }
 
     bail!("exhausted reveal broadcast retries")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_even_pubkey_accepts_valid_xonly_hex() {
+        let valid_hex = "14ebfa9a90fee3020686b5334b297b675a9f29282f44b6c3a4ab1f0582021839";
+        let key = parse_even_pubkey(valid_hex).expect("valid x-only hex should parse");
+        assert_eq!(hex::encode(Buf32::from(key).as_ref()), valid_hex);
+    }
+
+    #[test]
+    fn parse_even_pubkey_rejects_invalid_hex() {
+        assert!(parse_even_pubkey("not-hex").is_err());
+        assert!(parse_even_pubkey(&"00".repeat(32)).is_err());
+    }
 }

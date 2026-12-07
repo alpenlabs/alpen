@@ -45,7 +45,6 @@ mod sequencer_services {
     use strata_ol_checkpoint::launch_submission_tracker;
     use strata_ol_mempool::MempoolHandle;
     use strata_ol_state_provider::OLStateManagerProviderImpl;
-    use strata_predicate::{PredicateKey, PredicateTypeId};
     use strata_service::DumbTickHandle;
     use strata_storage::{BroadcastDbOps, ops::writer::EnvelopeDataOps};
     use tokio::sync::mpsc;
@@ -170,6 +169,7 @@ mod sequencer_services {
             )
             .with_signing_mode_provider(Arc::new(CheckpointSequencerKeyProvider::new(
                 nodectx.storage().clone(),
+                nodectx.ol_params().genesis_l1_block(),
             )));
             let ctx = Arc::new(ctx);
 
@@ -210,17 +210,10 @@ mod sequencer_services {
             .sequencer
             .clone()
             .ok_or_else(|| anyhow!("Sequencer config required for block assembly"))?;
-        let sequencer_key = nodectx
-            .asm_params()
-            .genesis
-            .checkpoint_config()
-            .ok_or_else(|| anyhow!("ASM checkpoint config required for block assembly"))?
-            .sequencer_key;
-        // TODO(STR-4467): Pass sequencer_key directly through block assembly.
-        let sequencer_predicate = PredicateKey::try_new(
-            PredicateTypeId::Bip340Schnorr,
-            sequencer_key.as_ref().to_vec(),
-        )?;
+        let sequencer_predicate_provider = Arc::new(CheckpointSequencerKeyProvider::new(
+            nodectx.storage().clone(),
+            nodectx.ol_params().genesis_l1_block(),
+        ));
 
         let epoch_sealing_config = nodectx.config().epoch_sealing.clone().unwrap_or_default();
         let slots_per_epoch = match epoch_sealing_config {
@@ -242,7 +235,7 @@ mod sequencer_services {
                 epoch_sealing,
                 state_provider,
                 sequencer_config,
-                sequencer_predicate,
+                sequencer_predicate_provider,
                 l1_reorg_safe_depth,
             )
             .launch(nodectx.executor())

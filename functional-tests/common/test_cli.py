@@ -80,3 +80,31 @@ def create_checkpoint_predicate_update(
 
     result = _run_command(args)
     return json.loads(result)
+
+
+def create_sequencer_key_update(
+    seq_no: int,
+    sequencer_pubkey: str,
+    admin_xpriv: str,
+    btc_url: str,
+    btc_user: str,
+    btc_password: str,
+    fee_rate: int = 2,
+    commit_output_sats: int = 20_000,
+) -> dict:
+    # fmt: off
+    args = [
+        "create-sequencer-key-update",
+        "--seq-no", str(seq_no),
+        "--sequencer-pubkey", sequencer_pubkey,
+        "--admin-xpriv", admin_xpriv,
+        "--btc-url", btc_url,
+        "--btc-user", btc_user,
+        "--btc-password", btc_password,
+        "--fee-rate", str(fee_rate),
+        "--commit-output-sats", str(commit_output_sats),
+    ]
+    # fmt: on
+
+    result = _run_command(args)
+    return json.loads(result)
