@@ -3,13 +3,15 @@ name = "strata-ol-sequencer"
 version.workspace = true
 edition = "2021"
 
+[lints]
+workspace = true
+
 [dependencies]
 strata-asm-checkpoint-types.workspace = true
 strata-asm-manifest-types.workspace = true
 strata-asm-proto-checkpoint-txs.workspace = true
 strata-checkpoint-types = { workspace = true, optional = true }
 strata-codec.workspace = true
-strata-common.workspace = true
 strata-crypto.workspace = true
 strata-csm-types.workspace = true
 strata-db-store-sled = { workspace = true, optional = true }
@@ -53,5 +55,4 @@ test-utils = [
   "strata-db-store-sled/test_utils",
   "strata-storage/test-utils",
 ]
-debug-utils = ["strata-common/debug-utils"]
 jsonschema = ["strata-ol-block-assembly/jsonschema"]

@@ -7,12 +7,12 @@ use tokio::time::{self, Interval, MissedTickBehavior};
 
 /// Timer-driven input for the sequencer service.
 #[derive(Debug)]
-pub struct SequencerTimerInput {
+pub(crate) struct SequencerTimerInput {
     ol_block_interval: Interval,
 }
 
 impl SequencerTimerInput {
-    pub fn new(ol_block_interval: Duration) -> Self {
+    pub(crate) fn new(ol_block_interval: Duration) -> Self {
         let mut ol_block_interval = time::interval(ol_block_interval);
         ol_block_interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
@@ -22,7 +22,7 @@ impl SequencerTimerInput {
 
 /// Events consumed by the sequencer service.
 #[derive(Clone, Copy, Debug)]
-pub enum SequencerEvent {
+pub(crate) enum SequencerEvent {
     GenerationTick,
 }
 
