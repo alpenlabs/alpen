@@ -9,24 +9,11 @@ use std::hint::black_box;
 use alpen_benchmarks::db::sled::{create_temp_sled, default_sled_ops_config};
 use alpen_benchmarks::db::DatabaseBackend;
 use arbitrary::Arbitrary;
-// Suppress unused crate warnings
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
-use bitcoin as _;
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use strata_asm_manifest_types::AsmManifest;
 #[cfg(feature = "sled")]
 use strata_db_store_sled::l1::db::L1DBSled;
 use strata_db_types::l1::L1Database;
-#[allow(
-    unused_imports,
-    clippy::allow_attributes,
-    reason = "used for benchmarking"
-)]
-use strata_primitives as _;
 use tempfile::TempDir;
 #[cfg(feature = "sled")]
 use typed_sled as _;

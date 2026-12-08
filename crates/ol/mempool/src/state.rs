@@ -110,14 +110,7 @@ impl MempoolContext<OLStateManagerProviderImpl> {
         genesis_l1_block: L1BlockCommitment,
     ) -> Self {
         let provider = Arc::new(OLStateManagerProviderImpl::new(storage.ol_state().clone()));
-        Self {
-            config,
-            bridge_params,
-            mempool_db: storage.mempool().clone(),
-            storage,
-            provider,
-            genesis_l1_block,
-        }
+        Self::new(config, bridge_params, storage, provider, genesis_l1_block)
     }
 }
 
@@ -175,28 +168,7 @@ pub(crate) struct MempoolServiceState<P: StateProvider> {
 }
 
 impl<P: StateProvider> MempoolServiceState<P> {
-    /// Create new mempool service state.
-    #[expect(dead_code, reason = "another constructor is used")]
-    pub(crate) async fn new(
-        config: OLMempoolConfig,
-        bridge_params: BridgeParams,
-        storage: Arc<NodeStorage>,
-        provider: Arc<P>,
-        genesis_l1_block: L1BlockCommitment,
-        tip: MempoolTip,
-    ) -> OLMempoolResult<Self> {
-        let ctx = Arc::new(MempoolContext::new(
-            config,
-            bridge_params,
-            storage,
-            provider,
-            genesis_l1_block,
-        ));
-        Self::new_with_context(ctx, tip).await
-    }
-
-    /// Create new mempool service state with an existing context.
-    /// Used for testing.
+    /// Creates a new mempool service state with an existing context.
     ///
     /// Fetches the state for the given tip from the provider and selects the
     /// spec of the block after it.
