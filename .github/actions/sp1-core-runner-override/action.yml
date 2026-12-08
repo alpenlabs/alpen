@@ -3,16 +3,18 @@
 # SP1_CORE_RUNNER_OVERRIDE_BINARY. Avoids a CI-only failure where the build
 # script writes SP1_CORE_RUNNER_BINARY into the project target dir but the file
 # is missing after Swatinem/rust-cache restores partial state (notably under
-# cargo-llvm-cov which redirects CARGO_TARGET_DIR). Keep `version` aligned with
-# the workspace `sp1-sdk` dependency. The cache key covers the runner OS,
-# architecture and image, the crate version, and the Rust toolchain.
+# cargo-llvm-cov which redirects CARGO_TARGET_DIR). Defaults to the version
+# locked in Cargo.lock. The cache key covers the runner OS, architecture and
+# image, the crate version, and the Rust toolchain.
 name: Install SP1 core runner override
 description: Pre-install sp1-core-executor-runner-binary and export SP1_CORE_RUNNER_OVERRIDE_BINARY.
 inputs:
   version:
-    description: sp1-core-executor-runner-binary crate version (must match workspace sp1-sdk).
+    description: >-
+      sp1-core-executor-runner-binary crate version. Defaults to the version
+      locked in Cargo.lock.
     required: false
-    default: "6.10.0"
+    default: ""
 runs:
   using: composite
   steps:
@@ -27,18 +29,45 @@ runs:
         fi
         echo "name=$IMAGE" >> "$GITHUB_OUTPUT"
 
+    - name: Resolve SP1 core runner version
+      id: runner-version
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        if [[ -n "$INPUT_VERSION" ]]; then
+          VERSION="$INPUT_VERSION"
+        else
+          VERSION="$(python3 -c '
+        import sys, tomllib
+        with open("Cargo.lock", "rb") as f:
+            packages = tomllib.load(f)["package"]
+        versions = {
+            pkg["version"]
+            for pkg in packages
+            if pkg["name"] == "sp1-core-executor-runner-binary"
+        }
+        if len(versions) != 1:
+            sys.exit(
+                f"expected one sp1-core-executor-runner-binary version in Cargo.lock, found {sorted(versions)}"
+            )
+        print(versions.pop())
+        ')"
+        fi
+        echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
     - name: Restore SP1 core runner binary
       id: cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/sp1-core-runner/bin/sp1-core-executor-runner-binary
-        key: sp1-core-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.runner-image.outputs.name }}-${{ inputs.version }}-${{ hashFiles('rust-toolchain.toml') }}
+        key: sp1-core-runner-${{ runner.os }}-${{ runner.arch }}-${{ steps.runner-image.outputs.name }}-${{ steps.runner-version.outputs.version }}-${{ hashFiles('rust-toolchain.toml') }}
 
     - name: Pre-build SP1 core runner binary
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
       env:
-        SP1_RUNNER_VERSION: ${{ inputs.version }}
+        SP1_RUNNER_VERSION: ${{ steps.runner-version.outputs.version }}
       run: |
         cargo install sp1-core-executor-runner-binary \
           --version "$SP1_RUNNER_VERSION" \

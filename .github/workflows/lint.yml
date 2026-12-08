@@ -148,6 +148,9 @@ jobs:
       - name: Check strata no-default-features build
         run: cargo check --locked --bin strata --no-default-features
 
+      - name: Check SP1 checkpoint guest lockfile is up to date
+        run: cargo metadata --locked --format-version=1 --manifest-path provers/sp1/guest-checkpoint/Cargo.toml > /dev/null
+
   fmt:
     name: Check code formatting
     runs-on: ubuntu-latest
