@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use strata_ol_checkpoint_artifacts::CheckpointArtifactConfig;
 use zeroize::ZeroizeOnDrop;
 
-use crate::btcio::BtcioConfig;
+use crate::{btcio::BtcioConfig, BitcoinRpcSettings};
 
 /// Default value for `rpc_port` in [`ClientConfig`].
 const DEFAULT_RPC_PORT: u16 = 8542;
@@ -377,9 +377,9 @@ impl Default for EpochSealingConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BitcoindConfig {
-    pub rpc_url: String,
-    pub rpc_user: String,
-    pub rpc_password: String,
+    /// Outbound connection settings, resolved after applying overrides.
+    #[serde(flatten)]
+    pub rpc: BitcoinRpcSettings,
     pub network: Network,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub retry_count: Option<u16>,

@@ -22,7 +22,10 @@ max_headers_range = 5_000
 metrics_port = 9615
 
 [bitcoind]
-rpc_url = "localhost:18332"
+# For URL-only access, omit both Basic fields. For Bearer, replace them
+# with rpc_bearer_token or supply BITCOIND_RPC_BEARER_TOKEN at startup.
+# Optional rpc_auth values are "basic", "none" and "bearer".
+rpc_url = "http://localhost:18332"
 rpc_user = "alpen"
 rpc_password = "alpen"
 network = "regtest"

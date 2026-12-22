@@ -43,7 +43,7 @@ impl EnvArgs {
     }
 }
 
-#[derive(Clone, Debug, FromArgs)]
+#[derive(Clone, FromArgs)]
 #[argh(description = "Strata OL client")]
 pub(crate) struct Args {
     // Config non-overriding args
@@ -125,8 +125,12 @@ pub(crate) struct Args {
     pub health_check_port: u16,
 
     /// Other generic overrides to the config toml.
-    /// Will be used, for example, as `-o btcio.reader.client_poll_dur_ms=1000 -o exec.reth.rpc_url=http://reth`
-    #[argh(option, short = 'o', description = "generic config overrides")]
+    /// Prefer BITCOIND_RPC_* for secrets so they stay out of process arguments.
+    #[argh(
+        option,
+        short = 'o',
+        description = "key.path=value override, e.g. bitcoind.rpc_auth=none (overrides BITCOIND_RPC_* and TOML)"
+    )]
     pub overrides: Vec<String>,
 }
 
@@ -342,7 +346,8 @@ mod tests {
         assert!(args.bootstrap_from_checkpoint);
 
         let help = Args::from_args(&["strata"], &["--help"])
-            .expect_err("help exits early")
+            .err()
+            .expect("help exits early")
             .output;
         let normalized_help = help.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(normalized_help.contains("--bootstrap-from-checkpoint"));

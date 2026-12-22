@@ -24,6 +24,7 @@ strata-asm-bridge-types.workspace = true
 strata-asm-params.workspace = true
 strata-btc-types.workspace = true
 strata-btc-verification.workspace = true
+strata-config = { workspace = true, optional = true, features = ["btc-client"] }
 strata-crypto.workspace = true
 strata-identifiers.workspace = true
 strata-key-derivation.workspace = true
@@ -42,4 +43,4 @@ tempfile.workspace = true
 
 [features]
 default = ["btc-client"]
-btc-client = ["dep:bitcoind-async-client", "dep:tokio"]
+btc-client = ["dep:bitcoind-async-client", "dep:strata-config", "dep:tokio"]

@@ -54,7 +54,7 @@ strata-checkpoint-types.workspace = true
 strata-codec = { workspace = true, optional = true }
 strata-codec-utils = { workspace = true, optional = true }
 strata-common.workspace = true
-strata-config.workspace = true
+strata-config = { workspace = true, features = ["btc-client"] }
 strata-consensus-logic.workspace = true
 strata-crypto = { workspace = true, optional = true }
 strata-csm-types.workspace = true

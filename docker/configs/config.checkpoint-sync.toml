@@ -18,6 +18,8 @@ metrics_host = "0.0.0.0"
 metrics_port = 9615
 
 [bitcoind]
+# Bundled signet only. Set BITCOIND_RPC_URL to switch endpoints. If editing
+# this file directly, remove both Basic fields for URL-only or Bearer access.
 rpc_url = "http://bitcoind:38332"
 rpc_user = "bitcoin"
 rpc_password = "bitcoin"

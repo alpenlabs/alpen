@@ -19,10 +19,11 @@ metrics_host = "0.0.0.0"
 metrics_port = 9615
 
 [bitcoind]
-rpc_url = "bitcoind:18443/wallet/default"
-rpc_user = "rpcuser"
-rpc_password = "rpcpassword"
-network = "regtest"
+# Local signet defaults live here so .env can omit Bitcoin credentials.
+rpc_url = "http://bitcoind:38332"
+rpc_user = "bitcoin"
+rpc_password = "bitcoin"
+network = "signet"
 
 [btcio]
 # Depth, in L1 blocks, after which an L1 block is considered safe from reorgs.

@@ -3,24 +3,36 @@
 //! This module contains Bitcoin RPC client operations and is feature-gated
 //! behind the `btc-client` feature flag.
 
+use anyhow::Context;
 use bitcoin::{params::Params, CompactTarget};
-use bitcoind_async_client::{traits::Reader, Auth, Client};
+use bitcoind_async_client::{traits::Reader, Client};
 use strata_btc_types::BlockHashExt;
 use strata_btc_verification::{get_relative_difficulty_adjustment_height, L1Anchor};
+use strata_config::BitcoinRpcSettings;
 use strata_primitives::l1::{BtcParams, L1BlockCommitment, L1Height};
-
-use crate::args::BitcoindConfig;
+use tokio::runtime;
 
 /// Fetches the genesis L1 anchor using the provided Bitcoin RPC configuration.
 ///
 /// Creates a Bitcoin client from the config and fetches the [`L1Anchor`] at the
 /// specified block height.
-pub(crate) async fn fetch_l1_anchor_with_config(
-    config: &BitcoindConfig,
+pub(crate) fn fetch_l1_anchor_with_config(
+    overrides: &BitcoinRpcSettings,
     block_height: L1Height,
 ) -> anyhow::Result<L1Anchor> {
-    let client = create_client(config)?;
-    fetch_l1_anchor(&client, block_height).await
+    let mut config = BitcoinRpcSettings::from_env()?;
+    config.apply(overrides.clone());
+    let (url, auth) = config.resolve().context(
+        "check --bitcoin-rpc-url and --bitcoin-rpc-* options or BITCOIND_RPC_* variables",
+    )?;
+    let client = Client::new(
+        url.expose_secret().to_owned(),
+        auth.into(),
+        None,
+        None,
+        None,
+    )?;
+    runtime::Runtime::new()?.block_on(fetch_l1_anchor(&client, block_height))
 }
 
 async fn fetch_l1_anchor(client: &impl Reader, block_height: L1Height) -> anyhow::Result<L1Anchor> {
@@ -62,11 +74,4 @@ async fn fetch_l1_anchor(client: &impl Reader, block_height: L1Height) -> anyhow
         epoch_start_timestamp: current_epoch_start_header.time,
         network,
     })
-}
-
-/// Creates a Bitcoin RPC client from the provided configuration.
-fn create_client(config: &BitcoindConfig) -> anyhow::Result<Client> {
-    let auth = Auth::UserPass(config.rpc_user.clone(), config.rpc_password.clone());
-    Client::new(config.rpc_url.clone(), auth, None, None, None)
-        .map_err(|e| anyhow::anyhow!("Failed to create Bitcoin RPC client: {}", e))
 }

@@ -5,6 +5,8 @@
 .ruff_cache/
 .vscode/
 docker/.data
+**/.env*
+docker/configs/
 
 # Ignore build artifacts and cache
 target/

@@ -1737,15 +1737,16 @@ dependencies = [
 
 [[package]]
 name = "bitcoind-async-client"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "637a05d0af0267ff7f26876b3cb692abfe7edebf29fc5a8c1b77187117c05191"
+checksum = "0416c2c0b45b48a51d1b42bc5d4a0a147729020b0c28e257e45ac59d001eb10f"
 dependencies = [
  "base64 0.23.1",
  "bitcoin",
- "bitreq 0.3.7",
- "corepc-types 0.16.0",
+ "bitreq 0.4.4",
+ "corepc-types 0.17.0",
  "hex-conservative 0.2.2",
+ "libc",
  "secp256k1 0.29.1",
  "serde",
  "serde_json",
@@ -1781,6 +1782,19 @@ name = "bitreq"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b65c2e1ab98050c93cc9ada070d5070e014329c65196d03f6f8f1f75c2666f37"
+dependencies = [
+ "rustls",
+ "rustls-webpki",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots",
+]
+
+[[package]]
+name = "bitreq"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bac88674befd70484999943a62a9cdd0fc0d83bb68bdd31ed1f54eebc8c8efe3"
 dependencies = [
  "rustls",
  "rustls-webpki",
@@ -2340,9 +2354,9 @@ dependencies = [
 
 [[package]]
 name = "corepc-types"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6fa32f494e25aa816dc5adfed14374676765deb0914b8fe8dfb63058866cce86"
+checksum = "62d331cb4009f3cb5032e12f8bcd46c7ee6fd903b7106440d0ed7a1915be7804"
 dependencies = [
  "bitcoin",
  "serde",
@@ -8662,7 +8676,7 @@ dependencies = [
  "argh",
  "async-trait",
  "bitcoin",
- "bitcoind-async-client 0.16.0",
+ "bitcoind-async-client 0.17.0",
  "format_serde_error",
  "hex",
  "http",
@@ -9216,7 +9230,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bitcoin",
- "bitcoind-async-client 0.16.0",
+ "bitcoind-async-client 0.17.0",
  "hex",
  "musig2",
  "proptest",
@@ -9383,12 +9397,14 @@ name = "strata-config"
 version = "0.6.0"
 dependencies = [
  "bitcoin",
+ "bitcoind-async-client 0.17.0",
  "proptest",
  "serde",
  "serde_json",
  "strata-asm-common",
  "strata-ol-checkpoint-artifacts",
  "strata-predicate",
+ "thiserror 2.0.20",
  "toml 0.5.11",
  "zeroize",
 ]
@@ -9400,7 +9416,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bitcoin",
- "bitcoind-async-client 0.16.0",
+ "bitcoind-async-client 0.17.0",
  "hex",
  "metrics",
  "rand 0.8.7",
@@ -9548,7 +9564,7 @@ dependencies = [
  "anyhow",
  "argh",
  "bitcoin",
- "bitcoind-async-client 0.16.0",
+ "bitcoind-async-client 0.17.0",
  "hex",
  "rand_core 0.6.4",
  "serde",
@@ -9558,6 +9574,7 @@ dependencies = [
  "strata-asm-params",
  "strata-btc-types",
  "strata-btc-verification",
+ "strata-config",
  "strata-crypto",
  "strata-identifiers",
  "strata-key-derivation",
@@ -9839,7 +9856,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "async-trait",
- "bitcoind-async-client 0.16.0",
+ "bitcoind-async-client 0.17.0",
  "strata-asm-params",
  "strata-config",
  "strata-ol-params",
@@ -10876,7 +10893,7 @@ dependencies = [
  "bdk_bitcoind_rpc",
  "bdk_wallet",
  "bitcoin",
- "bitcoind-async-client 0.16.0",
+ "bitcoind-async-client 0.17.0",
  "hex",
  "k256 0.14.0",
  "musig2",

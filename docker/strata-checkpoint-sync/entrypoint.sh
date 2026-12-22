@@ -5,9 +5,6 @@ umask 027
 CONFIG_PATH=${CONFIG_PATH:-/config/config.toml}
 OL_PARAMS_PATH=${OL_PARAMS_PATH:-}
 ASM_PARAMS_PATH=${ASM_PARAMS_PATH:-}
-BITCOIND_RPC_URL=${BITCOIND_RPC_URL:-}
-BITCOIND_RPC_USER=${BITCOIND_RPC_USER:-}
-BITCOIND_RPC_PASSWORD=${BITCOIND_RPC_PASSWORD:-}
 
 [ -f "${CONFIG_PATH}" ] || { echo "error: missing config '${CONFIG_PATH}'" >&2; exit 1; }
 [ -f "${ASM_PARAMS_PATH}" ] || { echo "error: missing asm params '${ASM_PARAMS_PATH}'" >&2; exit 1; }
@@ -29,35 +26,11 @@ for arg in "$@"; do
     fi
 done
 
-# Params must be loaded correct and complete. The OL genesis block id is a
-# function of the L1 genesis height/blkid and the rest of the params, so it
-# cannot be patched piecemeal at runtime; generate params with the right
-# GenesisL1View ahead of time (datatool genl1view) and mount them here.
-
-EXTRA_ARGS=""
-EXTRA_ARGS="${EXTRA_ARGS} --ol-params ${OL_PARAMS_PATH}"
-EXTRA_ARGS="${EXTRA_ARGS} --asm-params ${ASM_PARAMS_PATH}"
-
-# Override config values from environment variables so a single config TOML can
-# point at a local or remote signet fullnode.
-CONFIG_OVERRIDES=""
-if [ -n "${BITCOIND_RPC_URL}" ]; then
-    CONFIG_OVERRIDES="${CONFIG_OVERRIDES} -o bitcoind.rpc_url=${BITCOIND_RPC_URL}"
-fi
-if [ -n "${BITCOIND_RPC_USER}" ]; then
-    CONFIG_OVERRIDES="${CONFIG_OVERRIDES} -o bitcoind.rpc_user=${BITCOIND_RPC_USER}"
-fi
-if [ -n "${BITCOIND_RPC_PASSWORD}" ]; then
-    CONFIG_OVERRIDES="${CONFIG_OVERRIDES} -o bitcoind.rpc_password=${BITCOIND_RPC_PASSWORD}"
-fi
-
-BITCOIN_NETWORK="${BITCOIN_NETWORK:-signet}"
-CONFIG_OVERRIDES="${CONFIG_OVERRIDES} -o bitcoind.network=${BITCOIN_NETWORK}"
-
-# Intentional word splitting of multi-arg strings
-# shellcheck disable=SC2086
+# Mount chain parameters generated with the correct L1 genesis anchor.
+# Strata reads BITCOIND_RPC_* directly. Keep secrets out of process arguments.
 exec strata \
   --config "${CONFIG_PATH}" \
-  ${EXTRA_ARGS} \
-  ${CONFIG_OVERRIDES} \
+  --ol-params "${OL_PARAMS_PATH}" \
+  --asm-params "${ASM_PARAMS_PATH}" \
+  -o "bitcoind.network=${BITCOIN_NETWORK:-signet}" \
   "$@"

@@ -6,9 +6,6 @@ CONFIG_PATH=${CONFIG_PATH:-/config/config.toml}
 SEQUENCER_CONFIG_PATH=${SEQUENCER_CONFIG_PATH:-}
 OL_PARAMS_PATH=${OL_PARAMS_PATH:-}
 ASM_PARAMS_PATH=${ASM_PARAMS_PATH:-}
-BITCOIND_RPC_URL=${BITCOIND_RPC_URL:-}
-BITCOIND_RPC_USER=${BITCOIND_RPC_USER:-}
-BITCOIND_RPC_PASSWORD=${BITCOIND_RPC_PASSWORD:-}
 
 [ -f "${CONFIG_PATH}" ] || { echo "error: missing config '${CONFIG_PATH}'" >&2; exit 1; }
 [ -f "${ASM_PARAMS_PATH}" ] || { echo "error: missing asm params '${ASM_PARAMS_PATH}'" >&2; exit 1; }
@@ -43,34 +40,6 @@ requires_sequencer_config() {
     return 1
 }
 
-# Params are generated with their final genesis L1 anchor at init time (via
-# datatool gen-l1-anchor, pinned to GENESIS_L1_HEIGHT). The node consumes them
-# as-is — there is no runtime genesis patching.
-EXTRA_ARGS=""
-if [ -n "${OL_PARAMS_PATH}" ] && [ -f "${OL_PARAMS_PATH}" ]; then
-    EXTRA_ARGS="${EXTRA_ARGS} --ol-params ${OL_PARAMS_PATH}"
-fi
-if [ -n "${ASM_PARAMS_PATH}" ] && [ -f "${ASM_PARAMS_PATH}" ]; then
-    EXTRA_ARGS="${EXTRA_ARGS} --asm-params ${ASM_PARAMS_PATH}"
-fi
-
-# Override config values from environment variables so a single config TOML
-# works for both regtest and signet.
-CONFIG_OVERRIDES=""
-if [ -n "${BITCOIND_RPC_URL}" ]; then
-    CONFIG_OVERRIDES="${CONFIG_OVERRIDES} -o bitcoind.rpc_url=${BITCOIND_RPC_URL}"
-fi
-if [ -n "${BITCOIND_RPC_USER}" ]; then
-    CONFIG_OVERRIDES="${CONFIG_OVERRIDES} -o bitcoind.rpc_user=${BITCOIND_RPC_USER}"
-fi
-if [ -n "${BITCOIND_RPC_PASSWORD}" ]; then
-    CONFIG_OVERRIDES="${CONFIG_OVERRIDES} -o bitcoind.rpc_password=${BITCOIND_RPC_PASSWORD}"
-fi
-
-BITCOIN_NETWORK="${BITCOIN_NETWORK:-regtest}"
-CONFIG_OVERRIDES="${CONFIG_OVERRIDES} -o bitcoind.network=${BITCOIN_NETWORK}"
-
-SEQUENCER_ARGS=""
 if requires_sequencer_config "$@"; then
     RESOLVED_SEQUENCER_CONFIG_PATH=$(sequencer_config_path "${CONFIG_PATH}")
     [ -f "${RESOLVED_SEQUENCER_CONFIG_PATH}" ] || {
@@ -88,14 +57,15 @@ if requires_sequencer_config "$@"; then
         echo "patched ol_block_time_ms=${OL_BLOCK_TIME_MS}"
     fi
 
-    SEQUENCER_ARGS="--sequencer-config ${RESOLVED_SEQUENCER_CONFIG_PATH}"
+    set -- --sequencer-config "${RESOLVED_SEQUENCER_CONFIG_PATH}" "$@"
 fi
 
-# Intentional word splitting of multi-arg strings
-# shellcheck disable=SC2086
+# Strata reads BITCOIND_RPC_* directly. Keep secrets out of process arguments.
+if [ -n "${BITCOIN_NETWORK:-}" ]; then
+    set -- -o "bitcoind.network=${BITCOIN_NETWORK}" "$@"
+fi
 exec strata \
   --config "${CONFIG_PATH}" \
-  ${SEQUENCER_ARGS} \
-  ${EXTRA_ARGS} \
-  ${CONFIG_OVERRIDES} \
+  --ol-params "${OL_PARAMS_PATH}" \
+  --asm-params "${ASM_PARAMS_PATH}" \
   "$@"

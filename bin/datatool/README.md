@@ -60,6 +60,25 @@ strata-datatool gen-asm-params \
     --cli-config alpen-cli-profile.toml
 ```
 
+## Bitcoin RPC access
+
+With the default `btc-client` feature, `gen-l1-anchor` needs a Bitcoin RPC URL.
+The parameter generators use the same settings when you omit `--l1-anchor-file`.
+File-based and offline operations ignore RPC settings.
+
+Use the [Bitcoin RPC environment variables](../../docker/README.md#bitcoin-rpc-authentication)
+to keep secrets out of command arguments. For example, set `BITCOIND_RPC_URL`
+to the complete hosted URL in your secret manager, then run
+`strata-datatool gen-l1-anchor -g 100 -o l1-anchor.json`.
+A URL alone sends no Authorization header. You can also set
+`BITCOIND_RPC_BEARER_TOKEN` for Bearer or both `BITCOIND_RPC_USER` and
+`BITCOIND_RPC_PASSWORD` for Basic.
+
+Global options `--bitcoin-rpc-url`, `--bitcoin-rpc-auth` (`none`, `basic` or
+`bearer`), `--bitcoin-rpc-user`, `--bitcoin-rpc-password` and
+`--bitcoin-rpc-bearer-token` override the environment. Changing the URL clears
+inherited credentials. Put the URL and credentials in the same layer.
+
 ## OL params file
 
 `gen-ol-params` writes the nested layout, with the network's first OL spec in
