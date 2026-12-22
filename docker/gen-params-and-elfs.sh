@@ -25,19 +25,33 @@ PREDICATE_DIR="${SCRIPT_DIR}/predicates/sp1"
 DATATOOL_BIN="${REPO_ROOT}/target/release/strata-datatool"
 CHECKPOINT_PREDICATE="${CHECKPOINT_PREDICATE:-always-accept}"
 
-# This script runs on the host, so replace docker container hostname with localhost.
-BITCOIND_RPC_URL="${BITCOIND_RPC_URL//bitcoind/localhost}"
+# Match compose-signet's defaults only for the bundled node.
+BITCOIND_RPC_URL="${BITCOIND_RPC_URL-http://bitcoind:38332}"
+if [ "${BITCOIND_RPC_URL}" = "http://bitcoind:38332" ]; then
+    export BITCOIND_RPC_USER="${BITCOIND_RPC_USER-bitcoin}"
+    export BITCOIND_RPC_PASSWORD="${BITCOIND_RPC_PASSWORD-bitcoin}"
+fi
+# This script runs on the host. Preserve the rest of the URL verbatim.
+export BITCOIND_RPC_URL="${BITCOIND_RPC_URL/#http:\/\/bitcoind:/http://localhost:}"
+if [ "${BITCOIND_RPC_AUTH-basic}" != basic ] || [ -n "${BITCOIND_RPC_BEARER_TOKEN+x}" ]; then
+    echo "error: sequencer setup requires Bitcoin Core with Basic RPC authentication" >&2
+    exit 1
+fi
+: "${BITCOIND_RPC_URL:?Bitcoin RPC URL is required}"
+: "${BITCOIND_RPC_USER:?Bitcoin RPC username is required for sequencer setup}"
+: "${BITCOIND_RPC_PASSWORD:?Bitcoin RPC password is required for sequencer setup}"
 
-# JSON-RPC call to bitcoind using credentials from env.
+# Pass quoted credentials on stdin so they stay out of the process list.
 rpc_call() {
-    curl -sf -u "${BITCOIND_RPC_USER}:${BITCOIND_RPC_PASSWORD}" \
-        -d "{\"jsonrpc\":\"1.0\",\"method\":\"$1\",\"params\":$2}" \
-        "${BITCOIND_RPC_URL}"
+    jq -nr '
+        "url = \(env.BITCOIND_RPC_URL | @json)",
+        "user = \((env.BITCOIND_RPC_USER + ":" + env.BITCOIND_RPC_PASSWORD) | @json)"
+    ' | curl -sf --globoff --config - -d "{\"jsonrpc\":\"1.0\",\"method\":\"$1\",\"params\":$2}"
 }
 
 # Blocks until bitcoind is reachable and has mined at least GENESIS_L1_HEIGHT blocks.
 wait_for_bitcoin() {
-    echo "waiting for bitcoin node at ${BITCOIND_RPC_URL}..."
+    echo "waiting for bitcoin node..."
     while true; do
         if result=$(rpc_call getblockchaininfo '[]' 2>/dev/null); then
             height=$(echo "${result}" | jq -r '.result.blocks')

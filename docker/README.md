@@ -39,7 +39,7 @@ The retained secondary compose file has a narrower test/debug purpose:
 
 | Compose | Purpose |
 |---|---|
-| `compose-checkpoint-sync.yml` | Checkpoint-sync OL node; use with a signet fullnode and mount pre-generated params under `configs/generated/` |
+| `compose-checkpoint-sync.yml` | Checkpoint-sync OL node using local or hosted Bitcoin RPC and pre-generated chain parameters |
 
 ## Just Recipes
 
@@ -55,9 +55,88 @@ The retained secondary compose file has a narrower test/debug purpose:
 
 For controlled image builds, step-by-step debugging, or running individual services, use the commands behind the just recipes in `.justfile` under `group('docker')`.
 
-## With remote Bitcoin
+## Bitcoin RPC authentication
 
-Set `BITCOIND_RPC_URL` in `.env` to the remote endpoint and run `just docker-seq-up` as usual. The init service connects to whatever `BITCOIND_RPC_URL` points to.
+For outbound Bitcoin RPC, `strata` reads the `[bitcoind]` TOML table, then the
+environment, then `-o bitcoind.<key>=<value>` overrides. Each row below maps a
+TOML or `-o` key to its environment variable.
+
+| Key | Environment | Use |
+|---|---|---|
+| `rpc_url` | `BITCOIND_RPC_URL` | Full endpoint, including any path key |
+| `rpc_auth` | `BITCOIND_RPC_AUTH` | Optional `basic`, `none` or `bearer` |
+| `rpc_user` | `BITCOIND_RPC_USER` | Basic username |
+| `rpc_password` | `BITCOIND_RPC_PASSWORD` | Basic password |
+| `rpc_bearer_token` | `BITCOIND_RPC_BEARER_TOKEN` | Bearer token without the `Bearer ` prefix |
+
+A user and password select Basic. A token selects Bearer. A URL alone or
+`-o bitcoind.rpc_auth=none` omits the Authorization header. Changing the URL
+clears inherited credentials, so supply remote credentials alongside the new URL.
+Changing modes clears credentials for the previous mode. At the same URL you
+can override one field of an existing Basic pair. Omit unused variables completely.
+Empty values, incomplete pairs and conflicting choices in one layer fail at startup.
+
+Checkpoint-sync Compose combines exported variables and `.env` into one layer, with the shell
+winning per variable. **Remove old `BITCOIND_RPC_USER` and `BITCOIND_RPC_PASSWORD`
+defaults from `.env` before switching to a hosted URL.** The entrypoint passes
+secrets through the environment. Keep keys, tokens and URLs containing keys out
+of shell history, command arguments and shared `docker compose config` output.
+Anyone with Docker inspection privileges can read container environment variables.
+
+### Checkpoint-sync examples
+
+Run from `docker/` with unused `BITCOIND_RPC_*` variables unset. Place the chain's
+`ol-params.json` and `asm-params.json` in `configs/generated/`. For hosted examples,
+also put the chain's trusted `asm-execution-params.json` there. Use separate
+Compose projects for different chains so their data volumes stay separate.
+
+**Bundled signet with Basic.** With the local signet stack running and its generated
+parameters in place, the mounted TOML supplies the bundled node's credentials.
+
+```bash
+docker compose -f compose-checkpoint-sync.yml up --build -d
+```
+
+**Hosted Bitcoin mainnet.** On a fresh host, create the external network once.
+Choose one of the following authentication examples and substitute your provider's
+endpoint. These Bash prompts keep credentials out of history.
+
+```bash
+docker network inspect alpen_network >/dev/null 2>&1 || docker network create alpen_network
+export BITCOIN_NETWORK=bitcoin
+export ASM_EXECUTION_PARAMS_PATH=./configs/generated/asm-execution-params.json
+```
+
+For a key in the URL path, enter the full URL (for example,
+`https://rpc.example.com/v2/REPLACE_ME`).
+
+```bash
+read -rs -p 'Bitcoin RPC URL: ' BITCOIND_RPC_URL && echo
+export BITCOIND_RPC_URL
+docker compose -p hosted -f compose-checkpoint-sync.yml up --build -d
+```
+
+For Bearer, enter the token alone.
+
+```bash
+export BITCOIND_RPC_URL=https://rpc.example.com/bitcoin
+read -rs -p 'Bitcoin bearer token: ' BITCOIND_RPC_BEARER_TOKEN && echo
+export BITCOIND_RPC_BEARER_TOKEN
+docker compose -p hosted -f compose-checkpoint-sync.yml up --build -d
+```
+
+To verify sync, query the local node after a known checkpoint is buried on Bitcoin.
+Confirm the finalized epoch advances to that checkpoint. Share only epoch numbers.
+
+```bash
+curl -fsS http://localhost:8433 -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"strata_getChainStatus","params":[]}' \
+  | jq -e '.result.finalized.epoch'
+```
+
+The separate `just docker-seq-up` development workflow uses Bitcoin Core with
+Basic authentication for parameter generation. For a remote Core node, set the
+URL, username and password together in `.env`.
 
 ## ASM execution parameters
 
@@ -88,7 +167,7 @@ at most once. Files written for ASM v0.4.0 name the genesis program with
 `genesis_predicate`; replace it with `genesis_spec_id`, the spec ID of that
 predicate's target. The node refuses the old field.
 
-Compose mounts `configs/dev/asm-execution-params.json` read-only at
+By default, Compose mounts `configs/dev/asm-execution-params.json` read-only at
 `/app/configs/asm-execution-params.json`. Its `AlwaysAccept`
 predicate and spec 0 are development parameters; deployments must supply their
 network's trusted catalog. The node loads the file before opening its database.

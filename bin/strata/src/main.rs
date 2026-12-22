@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow};
-use argh::from_env;
+use strata_cli_common::parse_cli;
 use strata_common::healthz::{HealthCheckState, start_health_check_server};
 use strata_db_types as _;
 use strata_logging::{
@@ -54,7 +54,7 @@ mod services;
 mod startup_checks;
 
 fn main() -> Result<()> {
-    let args: Args = from_env();
+    let args: Args = parse_cli();
 
     // Load config early to initialize logging with config settings
     let config = context::load_config_early(&args)

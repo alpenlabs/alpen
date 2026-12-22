@@ -5,6 +5,8 @@ use std::{num::NonZero, path::PathBuf};
 use argh::FromArgs;
 use bitcoin::Network;
 use rand_core::OsRng;
+#[cfg(feature = "btc-client")]
+use strata_config::BitcoinRpcSettings;
 use strata_primitives::L1Height;
 
 use crate::util::resolve_network;
@@ -19,23 +21,37 @@ pub(crate) struct Args {
     )]
     pub(crate) bitcoin_network: Option<Network>,
 
+    #[cfg(feature = "btc-client")]
     #[argh(
         option,
-        description = "bitcoin RPC URL (required for Bitcoin operations when btc-client feature is enabled)"
+        description = "bitcoin RPC URL for fetching an L1 anchor (or BITCOIND_RPC_URL). A URL alone sends no Authorization header"
     )]
-    pub(crate) bitcoin_rpc_url: Option<String>,
+    bitcoin_rpc_url: Option<String>,
 
+    #[cfg(feature = "btc-client")]
     #[argh(
         option,
-        description = "bitcoin RPC username (required for Bitcoin operations when btc-client feature is enabled)"
+        description = "bitcoin RPC auth mode (none, basic or bearer). Defaults to the supplied credentials"
     )]
-    pub(crate) bitcoin_rpc_user: Option<String>,
+    bitcoin_rpc_auth: Option<String>,
 
+    #[cfg(feature = "btc-client")]
+    #[argh(option, description = "bitcoin RPC Basic username (requires password)")]
+    bitcoin_rpc_user: Option<String>,
+
+    #[cfg(feature = "btc-client")]
     #[argh(
         option,
-        description = "bitcoin RPC password (required for Bitcoin operations when btc-client feature is enabled)"
+        description = "bitcoin RPC Basic password (prefer BITCOIND_RPC_PASSWORD)"
     )]
-    pub(crate) bitcoin_rpc_password: Option<String>,
+    bitcoin_rpc_password: Option<String>,
+
+    #[cfg(feature = "btc-client")]
+    #[argh(
+        option,
+        description = "bitcoin RPC Bearer token (prefer BITCOIND_RPC_BEARER_TOKEN)"
+    )]
+    bitcoin_rpc_bearer_token: Option<String>,
 
     #[argh(
         option,
@@ -284,6 +300,7 @@ pub(crate) struct SubcOlParams {
     pub(crate) max_withdrawal_descriptor_len: u32,
 }
 
+#[cfg(feature = "btc-client")]
 #[derive(FromArgs, PartialEq, Debug)]
 #[argh(
     subcommand,
@@ -302,13 +319,6 @@ pub(crate) struct SubcGenL1Anchor {
     pub(crate) output: Option<PathBuf>,
 }
 
-/// Bitcoin RPC connection configuration.
-pub(crate) struct BitcoindConfig {
-    pub(crate) rpc_url: String,
-    pub(crate) rpc_user: String,
-    pub(crate) rpc_password: String,
-}
-
 pub(crate) struct CmdContext {
     /// Resolved datadir for the network.
     #[expect(
@@ -323,8 +333,9 @@ pub(crate) struct CmdContext {
     /// Shared RNG, must be a cryptographically secure, high-entropy RNG.
     pub(crate) rng: OsRng,
 
-    /// Bitcoin RPC configuration (None if credentials not provided).
-    pub(crate) bitcoind_config: Option<BitcoindConfig>,
+    /// CLI overrides, resolved only when a command needs the network.
+    #[cfg(feature = "btc-client")]
+    pub(crate) bitcoin_rpc: BitcoinRpcSettings,
 }
 
 /// Resolves the command context and subcommand from the parsed command line arguments.
@@ -333,33 +344,47 @@ pub(crate) fn resolve_context_and_subcommand(
 ) -> anyhow::Result<(CmdContext, Subcommand)> {
     let network = resolve_network(args.bitcoin_network)?;
 
-    let bitcoind_config = create_bitcoind_config(&args);
-
     let ctx = CmdContext {
         datadir: args.datadir.unwrap_or_else(|| PathBuf::from(".")),
         bitcoin_network: network,
         rng: OsRng,
-        bitcoind_config,
+        #[cfg(feature = "btc-client")]
+        bitcoin_rpc: BitcoinRpcSettings {
+            rpc_url: args.bitcoin_rpc_url.map(Into::into),
+            rpc_auth: args.bitcoin_rpc_auth,
+            rpc_user: args.bitcoin_rpc_user.map(Into::into),
+            rpc_password: args.bitcoin_rpc_password.map(Into::into),
+            rpc_bearer_token: args.bitcoin_rpc_bearer_token.map(Into::into),
+        },
     };
 
     Ok((ctx, args.subc))
 }
 
-/// Creates a Bitcoin RPC configuration if all required credentials are provided.
-///
-/// Returns `Some(BitcoindConfig)` if URL, username, and password are all provided,
-/// otherwise returns `None`.
-fn create_bitcoind_config(args: &Args) -> Option<BitcoindConfig> {
-    match (
-        &args.bitcoin_rpc_url,
-        &args.bitcoin_rpc_user,
-        &args.bitcoin_rpc_password,
-    ) {
-        (Some(url), Some(user), Some(password)) => Some(BitcoindConfig {
-            rpc_url: url.clone(),
-            rpc_user: user.clone(),
-            rpc_password: password.clone(),
-        }),
-        _ => None,
+#[cfg(all(test, feature = "btc-client"))]
+mod tests {
+    use strata_config::{BitcoinRpcAuth, BitcoinRpcError};
+
+    use super::*;
+
+    fn rpc_options(options: &[&str]) -> BitcoinRpcSettings {
+        let mut args = vec!["-b", "regtest"];
+        args.extend_from_slice(options);
+        args.extend(["gen-l1-anchor", "-g", "100"]);
+        let parsed = Args::from_args(&["strata-datatool"], &args).unwrap();
+        resolve_context_and_subcommand(parsed)
+            .unwrap()
+            .0
+            .bitcoin_rpc
+    }
+
+    #[test]
+    fn url_alone_enables_rpc_but_missing_url_and_partial_basic_fail() {
+        let url = "https://example.com/v2/private-key";
+        assert_eq!(rpc_options(&[]).resolve(), Err(BitcoinRpcError::MissingUrl));
+        let rpc = rpc_options(&["--bitcoin-rpc-url", url]);
+        assert_eq!(rpc.resolve().unwrap().1, BitcoinRpcAuth::None);
+        let partial = rpc_options(&["--bitcoin-rpc-url", url, "--bitcoin-rpc-user", "user"]);
+        assert_eq!(partial.resolve(), Err(BitcoinRpcError::Basic));
     }
 }

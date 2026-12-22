@@ -263,6 +263,11 @@ def main(argv: list[str]) -> int:
     args = parse_args(argv)
     setup_logging()
 
+    # Keep the operator's RPC endpoint and credentials out of regtest subprocesses.
+    for key in list(os.environ):
+        if key.startswith("BITCOIND_RPC_"):
+            del os.environ[key]
+
     root_dir = os.path.dirname(os.path.abspath(__file__))
     test_dir = os.path.join(root_dir, "tests")
 

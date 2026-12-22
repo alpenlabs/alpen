@@ -9,12 +9,12 @@ use std::{
 
 use anyhow::Context;
 use bitcoin::Network;
-use bitcoind_async_client::{Auth, Client};
+use bitcoind_async_client::Client;
 use format_serde_error::SerdeError;
 use strata_asm_params::AsmParams;
 use strata_config::{
-    AsmExecutionParams, BitcoindConfig, BlockAssemblyConfig, Config, SequencerConfig,
-    SequencerRuntimeConfig,
+    AsmExecutionParams, BitcoinRpcSettings, BitcoindConfig, BlockAssemblyConfig, Config,
+    SequencerConfig, SequencerRuntimeConfig,
 };
 use strata_csm_types::{ClientState, ClientUpdateOutput, L1Status};
 use strata_identifiers::{Epoch, EpochCommitment, L1Height};
@@ -132,30 +132,13 @@ pub(crate) fn init_node_context(
 // Config loading and validation
 
 fn get_config(args: Args) -> Result<Config, InitError> {
-    let mut config_toml = load_config_from_path(args.config.as_ref())?;
-
+    let config_toml = load_config_from_path(args.config.as_ref())?;
     let env_args = EnvArgs::from_env()?;
-    let override_strs = args.get_all_overrides()?;
-
-    let overrides = override_strs
-        .iter()
-        .map(|o| parse_override(o))
-        .collect::<Result<Vec<_>, ConfigError>>()?;
-
-    let table = config_toml
-        .as_table_mut()
-        .ok_or(ConfigError::TraverseNonTableAt {
-            key: "<root>".to_string(),
-            path: "".to_string(),
-        })?;
-
-    for (path, val) in overrides {
-        apply_override(&path, val, table)?;
-    }
-
-    let mut config = config_toml
-        .try_into::<Config>()
-        .map_err(InitError::TomlParse)?;
+    let mut config = parse_config(
+        config_toml,
+        BitcoinRpcSettings::from_env()?,
+        &args.get_all_overrides()?,
+    )?;
 
     populate_sequencer_runtime_config(&mut config, &args)?;
     env_args.apply_to_config(&mut config);
@@ -556,10 +539,10 @@ mod shared_network_params_tests {
 
 /// Bitcoin client initialization
 fn create_bitcoin_rpc_client(config: &BitcoindConfig) -> Result<Arc<Client>, InitError> {
-    let auth = Auth::UserPass(config.rpc_user.clone(), config.rpc_password.clone());
+    let (url, auth) = config.rpc.resolve()?;
     let btc_rpc = Client::new(
-        config.rpc_url.clone(),
-        auth,
+        url.expose_secret().to_owned(),
+        auth.into(),
         config.retry_count,
         config.retry_interval,
         None,

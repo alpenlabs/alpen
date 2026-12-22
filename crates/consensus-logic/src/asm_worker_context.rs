@@ -12,6 +12,7 @@ use strata_asm_worker::{
     AnchorStateStore, AuxDataStore, L1DataProvider, ManifestMmrStore, WorkerError, WorkerResult,
 };
 use strata_btc_types::L1BlockIdBitcoinExt;
+use strata_config::redact_bitcoin_rpc_response;
 use strata_db_types::DbError;
 use strata_identifiers::{Hash, L1_HEIGHT_MMR_PREFILL_LEAF};
 use strata_primitives::prelude::*;
@@ -60,10 +61,14 @@ impl L1DataProvider for AsmWorkerCtx {
             10,
             &backoff,
             || async {
-                self.bitcoin_client.get_block(&hash).await.map_err(|e| {
-                    tracing::warn!(%blockid, ?e, "failed to fetch L1 block for ASM");
-                    WorkerError::MissingL1Block(*blockid)
-                })
+                self.bitcoin_client
+                    .get_block(&hash)
+                    .await
+                    .map_err(redact_bitcoin_rpc_response)
+                    .map_err(|e| {
+                        tracing::warn!(%blockid, ?e, "failed to fetch L1 block for ASM");
+                        WorkerError::MissingL1Block(*blockid)
+                    })
             },
         ))
     }
@@ -79,6 +84,7 @@ impl L1DataProvider for AsmWorkerCtx {
                 self.bitcoin_client
                     .get_block_header(&hash)
                     .await
+                    .map_err(redact_bitcoin_rpc_response)
                     .map_err(|e| {
                         tracing::warn!(%blockid, ?e, "failed to fetch L1 block header for ASM");
                         WorkerError::MissingL1Block(*blockid)
@@ -97,6 +103,7 @@ impl L1DataProvider for AsmWorkerCtx {
                 self.bitcoin_client
                     .get_block_header_at(u64::from(height))
                     .await
+                    .map_err(redact_bitcoin_rpc_response)
                     .map_err(|e| {
                         tracing::warn!(
                             height,
@@ -122,6 +129,7 @@ impl L1DataProvider for AsmWorkerCtx {
                 self.bitcoin_client
                     .get_block_height(&hash)
                     .await
+                    .map_err(redact_bitcoin_rpc_response)
                     .map_err(|e| {
                         tracing::warn!(%blockid, ?e, "failed to fetch L1 block height for ASM");
                         WorkerError::MissingL1Block(*blockid)
@@ -137,6 +145,7 @@ impl L1DataProvider for AsmWorkerCtx {
     fn get_network(&self) -> WorkerResult<bitcoin::Network> {
         self.handle
             .block_on(self.bitcoin_client.network())
+            .map_err(redact_bitcoin_rpc_response)
             .map_err(|e| WorkerError::BtcRpc(anyhow!("network: {e}")))
     }
 
@@ -149,6 +158,7 @@ impl L1DataProvider for AsmWorkerCtx {
                 self.bitcoin_client
                     .get_raw_transaction_verbosity_zero(&bitcoin_txid),
             )
+            .map_err(redact_bitcoin_rpc_response)
             .map_err(|e| {
                 tracing::warn!(?txid, ?e, "Failed to fetch Bitcoin transaction");
                 WorkerError::BitcoinTxNotFound(*txid)

@@ -500,10 +500,15 @@ mod tests {
         let _ = stream.flush().await;
 
         let mut raw = Vec::new();
-        timeout(Duration::from_secs(5), stream.read_to_end(&mut raw))
+        if let Err(err) = timeout(Duration::from_secs(5), stream.read_to_end(&mut raw))
             .await
             .expect("timed out reading HTTP response")
-            .expect("read HTTP response");
+        {
+            // macOS can report a reset after delivering the 413 when the server closes
+            // with unread request bytes. Still parse and check the full JSON response.
+            assert_eq!(err.kind(), ErrorKind::ConnectionReset);
+            assert!(raw.starts_with(b"HTTP/1.1 413 "));
+        }
 
         let response = String::from_utf8(raw).expect("HTTP response should be UTF-8");
         let (headers, body) = response

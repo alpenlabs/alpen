@@ -22,9 +22,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BITCOIN_NETWORK="${BITCOIN_NETWORK:-regtest}"
 GENESIS_L1_HEIGHT="${GENESIS_L1_HEIGHT:-0}"
-BITCOIND_RPC_URL="${BITCOIND_RPC_URL:-${BITCOIND_RPC_URL:-}}"
-BITCOIND_RPC_USER="${BITCOIND_RPC_USER:-${BITCOIND_RPC_USER:-}}"
-BITCOIND_RPC_PASSWORD="${BITCOIND_RPC_PASSWORD:-${BITCOIND_RPC_PASSWORD:-}}"
 SAFE_HARBOUR_ADDRESS="${SAFE_HARBOUR_ADDRESS:-}"
 CHECKPOINT_PREDICATE_FILE="${CHECKPOINT_PREDICATE_FILE:-}"
 
@@ -84,8 +81,10 @@ while [ $# -gt 0 ]; do
             echo "  BITCOIN_NETWORK       regtest (default) or signet"
             echo "  GENESIS_L1_HEIGHT     L1 block height for genesis (default: 0)"
             echo "  BITCOIND_RPC_URL       Bitcoin RPC URL (enables fetching real L1 anchor)"
-            echo "  BITCOIND_RPC_USER      Bitcoin RPC username"
-            echo "  BITCOIND_RPC_PASSWORD  Bitcoin RPC password"
+            echo "  BITCOIND_RPC_AUTH      optional Bitcoin RPC auth mode (none, basic, bearer)"
+            echo "  BITCOIND_RPC_USER      Bitcoin RPC username for Basic"
+            echo "  BITCOIND_RPC_PASSWORD  Bitcoin RPC password for Basic"
+            echo "  BITCOIND_RPC_BEARER_TOKEN  Bitcoin RPC bearer token"
             echo "  GENESIS_ACCOUNTS       path to the genesis snark accounts JSON from alpen-ee"
             echo "  BRIDGE_DENOMINATION_SATS           bridge denomination in satoshis"
             echo "  MAX_WITHDRAWAL_AMOUNT_SATS         optional maximum withdrawal amount in satoshis"
@@ -177,14 +176,11 @@ if [ "${MODE}" = "sequencer" ]; then
         fi
 
         if [ ! -f "${L1_ANCHOR}" ]; then
-            if [ -n "${BITCOIND_RPC_URL}" ] && [ -n "${BITCOIND_RPC_USER}" ] && [ -n "${BITCOIND_RPC_PASSWORD}" ]; then
+            if [ -n "${BITCOIND_RPC_URL+x}" ]; then
                 # Fetch real L1 anchor from Bitcoin node — produces correct values for
                 # all fields (next_target, epoch_start_timestamp, network).
-                echo "fetching genesis L1 anchor from ${BITCOIND_RPC_URL} at height ${GENESIS_L1_HEIGHT}..."
+                echo "fetching genesis L1 anchor from Bitcoin RPC at height ${GENESIS_L1_HEIGHT}..."
                 "${DATATOOL_PATH}" -b "${BITCOIN_NETWORK}" \
-                    --bitcoin-rpc-url "${BITCOIND_RPC_URL}" \
-                    --bitcoin-rpc-user "${BITCOIND_RPC_USER}" \
-                    --bitcoin-rpc-password "${BITCOIND_RPC_PASSWORD}" \
                     gen-l1-anchor \
                     -g "${GENESIS_L1_HEIGHT}" \
                     -o "${L1_ANCHOR}"
@@ -198,7 +194,7 @@ if [ "${MODE}" = "sequencer" ]; then
                 if [ "${GENESIS_L1_HEIGHT}" != "0" ]; then
                     echo "warning: generating placeholder L1 anchor at height ${GENESIS_L1_HEIGHT} without Bitcoin RPC;" >&2
                     echo "         blkid and next_target will not match the real chain." >&2
-                    echo "         Set BITCOIND_RPC_URL, BITCOIND_RPC_USER, BITCOIND_RPC_PASSWORD for correct values." >&2
+                    echo "         Set BITCOIND_RPC_URL and any required credentials for correct values." >&2
                 fi
                 cat > "${L1_ANCHOR}" <<GEOF
 {

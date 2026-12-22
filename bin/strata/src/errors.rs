@@ -3,6 +3,7 @@
 use std::{io, path};
 
 use format_serde_error::SerdeError;
+use strata_config::BitcoinRpcError;
 use strata_db_types::DbError;
 use strata_identifiers::EpochCommitment;
 use strata_primitives::OLBlockCommitment;
@@ -84,6 +85,9 @@ pub(crate) enum InitError {
     #[error("failed to parse TOML configuration: {0}")]
     TomlParse(#[source] de::Error),
 
+    #[error("config: {0}")]
+    BitcoinRpc(#[from] BitcoinRpcError),
+
     #[error("failed to create bitcoin RPC client: {0}")]
     BitcoinClientCreation(String),
 
@@ -93,6 +97,17 @@ pub(crate) enum InitError {
 
 #[derive(Debug, Error)]
 pub(crate) enum ConfigError {
+    #[error("expected override in the form key.path=value")]
+    MalformedOverride,
+
+    #[error(
+        "unknown Bitcoin RPC option (expected rpc_url, rpc_user, rpc_password, rpc_auth or rpc_bearer_token)"
+    )]
+    UnknownBitcoinRpcOption,
+
+    #[error("bitcoind.{0} must be a quoted string")]
+    BitcoinRpcType(String),
+
     #[error("missing key '{key}' in path '{path}'")]
     MissingKey { key: String, path: String },
 

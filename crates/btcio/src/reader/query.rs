@@ -23,7 +23,7 @@ use crate::{
     reader::{event::BlockData, handler::handle_bitcoin_event, state::ReaderState},
     rpc_error::{
         is_block_height_out_of_range_error, is_missing_block_height_anyhow_error,
-        is_retryable_anyhow_error,
+        is_retryable_anyhow_error, redact_reader_error,
     },
     status::{apply_status_updates, L1StatusUpdate},
     BtcioParams,
@@ -359,7 +359,10 @@ async fn init_reader_state<R: Reader>(
     let client = ctx.client.as_ref();
 
     // Do some math to figure out where our start and end are.
-    let chain_info = client.get_blockchain_info().await?;
+    let chain_info = client
+        .get_blockchain_info()
+        .await
+        .map_err(redact_reader_error)?;
     validate_bitcoind(ctx, &chain_info).await?;
 
     let stored_canonical_tip = ctx.canonical_chain_tip().await?;
@@ -407,7 +410,8 @@ async fn validate_bitcoind<R: Reader>(
     let actual_hash = ctx
         .client
         .get_block_hash(ctx.expected_l1_anchor.height() as u64)
-        .await?;
+        .await
+        .map_err(redact_reader_error)?;
     let actual_block_id = actual_hash.to_l1_block_id();
     if actual_block_id != *ctx.expected_l1_anchor.blkid() {
         bail!(
@@ -499,7 +503,10 @@ async fn seed_queue_from_client<R: Reader>(
     // Loop through the range we've determined to be okay and pull the blocks we want to
     // look back through in.
     for height in start_height..=end_height {
-        let blkid = client.get_block_hash(height as u64).await?;
+        let blkid = client
+            .get_block_hash(height as u64)
+            .await
+            .map_err(redact_reader_error)?;
         debug!(%height, %blkid, "loaded recent L1 block");
         init_queue.push_back(blkid);
         real_cur_height = height;
@@ -516,7 +523,11 @@ async fn poll_for_new_blocks<R: Reader>(
     state: &mut ReaderState,
     status_updates: &mut Vec<L1StatusUpdate>,
 ) -> anyhow::Result<PollResult> {
-    let chain_info = ctx.client.get_blockchain_info().await?;
+    let chain_info = ctx
+        .client
+        .get_blockchain_info()
+        .await
+        .map_err(redact_reader_error)?;
     status_updates.push(L1StatusUpdate::RpcConnected(true));
     let client_height = chain_info.blocks as L1Height;
     let fresh_best_block = chain_info.best_block_hash;
@@ -656,7 +667,11 @@ async fn find_pivot_block(
             return Ok(Some((height, *l1blkid)));
         }
 
-        let queried_l1blkid = match client.get_block_hash(height as u64).await {
+        let queried_l1blkid = match client
+            .get_block_hash(height as u64)
+            .await
+            .map_err(redact_reader_error)
+        {
             Ok(block_hash) => block_hash,
             Err(err) if is_block_height_out_of_range_error(&err) => {
                 trace!(
@@ -685,7 +700,11 @@ async fn fetch_and_process_block<R: Reader>(
     state: &mut ReaderState,
     status_updates: &mut Vec<L1StatusUpdate>,
 ) -> anyhow::Result<(BlockHash, L1Event)> {
-    let block = ctx.client.get_block_at(height as u64).await?;
+    let block = ctx
+        .client
+        .get_block_at(height as u64)
+        .await
+        .map_err(redact_reader_error)?;
     let (evs, l1blkid) = process_block(ctx, state, status_updates, height, block).await?;
 
     // Insert to new block, incrementing cur_height.

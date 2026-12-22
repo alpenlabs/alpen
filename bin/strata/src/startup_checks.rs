@@ -3,7 +3,9 @@ use async_trait::async_trait;
 use bitcoin::{BlockHash, Network};
 use bitcoind_async_client::{Client, corepc_types::model, error::ClientError, traits::Reader};
 use strata_btc_types::BlockHashExt;
-use strata_btcio::{is_bitcoind_warmup_error, is_block_height_out_of_range_error};
+use strata_btcio::{
+    is_bitcoind_warmup_error, is_block_height_out_of_range_error, redact_reader_error,
+};
 use strata_checkpoint_types::EpochSummary;
 use strata_db_types::ol_block::BlockStatus;
 use strata_identifiers::{EpochCommitment, OLBlockCommitment, OLBlockId};
@@ -29,13 +31,15 @@ pub(crate) trait StartupBitcoinClient {
 #[async_trait]
 impl StartupBitcoinClient for Client {
     async fn get_blockchain_info_for_startup(&self) -> Result<model::GetBlockchainInfo> {
-        Reader::get_blockchain_info(self).await.map_err(Into::into)
+        Ok(Reader::get_blockchain_info(self)
+            .await
+            .map_err(redact_reader_error)?)
     }
 
     async fn get_block_hash_for_startup(&self, height: u64) -> Result<BlockHash> {
-        Reader::get_block_hash(self, height)
+        Ok(Reader::get_block_hash(self, height)
             .await
-            .map_err(Into::into)
+            .map_err(redact_reader_error)?)
     }
 }
 
