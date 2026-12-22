@@ -76,7 +76,7 @@ Changing modes clears credentials for the previous mode. At the same URL you
 can override one field of an existing Basic pair. Omit unused variables completely.
 Empty values, incomplete pairs and conflicting choices in one layer fail at startup.
 
-Compose combines exported variables and `.env` into one layer, with the shell
+Checkpoint-sync Compose combines exported variables and `.env` into one layer, with the shell
 winning per variable. **Remove old `BITCOIND_RPC_USER` and `BITCOIND_RPC_PASSWORD`
 defaults from `.env` before switching to a hosted URL.** The entrypoint passes
 secrets through the environment. Keep keys, tokens and URLs containing keys out

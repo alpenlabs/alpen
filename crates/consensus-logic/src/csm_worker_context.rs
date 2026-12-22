@@ -8,6 +8,7 @@ use strata_asm_checkpoint_types::CheckpointPayload;
 use strata_asm_common::{AnchorState, AuxData};
 use strata_asm_params::AsmParams;
 use strata_btc_types::L1BlockIdBitcoinExt;
+use strata_config::redact_bitcoin_rpc_response;
 use strata_csm_types::{CheckpointL1Ref, ClientState, ClientUpdateOutput};
 use strata_csm_worker::{CsmWorkerContext, CsmWorkerError, CsmWorkerResult};
 use strata_db_types::asm::AsmExecOutput;
@@ -119,7 +120,7 @@ impl CsmWorkerContext for CsmWorkerContextImpl {
                     .await
                     .map_err(|e| CsmWorkerError::L1Fetch {
                         blockid: *blockid,
-                        cause: e.to_string(),
+                        cause: redact_bitcoin_rpc_response(e).to_string(),
                     })
             },
         ))

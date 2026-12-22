@@ -12,6 +12,8 @@ use bitcoind_async_client::{Client, traits::Wallet};
 use strata_asm_params::AsmParams;
 use strata_btcio::BtcioParams;
 #[cfg(feature = "sequencer")]
+use strata_config::redact_bitcoin_rpc_response;
+#[cfg(feature = "sequencer")]
 use tokio::time;
 #[cfg(feature = "sequencer")]
 use tracing::warn;
@@ -32,6 +34,7 @@ pub(crate) async fn generate_sequencer_address(bitcoin_client: &Client) -> Resul
             match bitcoin_client.get_new_address().await {
                 Ok(address) => return address,
                 Err(err) => {
+                    let err = redact_bitcoin_rpc_response(err);
                     warn!(err = ?err, "failed to generate address");
                     last_err.replace(err);
                 }

@@ -9,7 +9,7 @@ workspace = true
 [dependencies]
 strata-btc-types.workspace = true
 strata-common.workspace = true
-strata-config.workspace = true
+strata-config = { workspace = true, features = ["btc-client"] }
 strata-crypto.workspace = true
 strata-csm-types.workspace = true
 strata-db-types.workspace = true

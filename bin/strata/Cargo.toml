@@ -51,6 +51,7 @@ strata-btc-types.workspace = true
 strata-btcio.workspace = true
 strata-chain-worker.workspace = true
 strata-checkpoint-types.workspace = true
+strata-cli-common.workspace = true
 strata-codec = { workspace = true, optional = true }
 strata-codec-utils = { workspace = true, optional = true }
 strata-common.workspace = true

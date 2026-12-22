@@ -3,7 +3,7 @@
 use std::env;
 
 #[cfg(feature = "btc-client")]
-use bitcoind_async_client::Auth;
+use bitcoind_async_client::{error::ClientError, Auth};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -70,6 +70,23 @@ impl From<BitcoinRpcAuth<'_>> for Auth {
             BitcoinRpcAuth::Bearer(token) => Self::Bearer(token.expose_secret().to_owned()),
         }
     }
+}
+
+/// Removes provider-controlled response text that can repeat a path key or header.
+///
+/// Preserves the error variant and status or RPC code. Classify any message-dependent
+/// failures before discarding the response.
+#[cfg(feature = "btc-client")]
+pub fn redact_bitcoin_rpc_response(mut err: ClientError) -> ClientError {
+    match &mut err {
+        ClientError::Status(_, text)
+        | ClientError::Server(_, text)
+        | ClientError::Parse(text)
+        | ClientError::Body(text)
+        | ClientError::MalformedResponse(text) => *text = "response redacted".into(),
+        _ => {}
+    }
+    err
 }
 
 impl BitcoinRpcSettings {

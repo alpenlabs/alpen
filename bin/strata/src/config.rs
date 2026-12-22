@@ -17,6 +17,23 @@ pub(crate) fn parse_config(
             key: "<root>".to_string(),
             path: "".to_string(),
         })?;
+    // Serde type errors can quote an entire numeric token or password.
+    if let Some(bitcoind) = table.get("bitcoind").and_then(toml::Value::as_table) {
+        for (key, value) in bitcoind {
+            match key.as_str() {
+                "rpc_url" | "rpc_auth" | "rpc_user" | "rpc_password" | "rpc_bearer_token" => {
+                    if !value.is_str() {
+                        return Err(ConfigError::BitcoinRpcType(key.clone()).into());
+                    }
+                }
+                _ if key.starts_with("rpc_") => {
+                    return Err(ConfigError::UnknownBitcoinRpcOption.into());
+                }
+                _ => {}
+            }
+        }
+    }
+
     let mut rpc = BitcoinRpcSettings::default();
     for arg in overrides {
         let (key, value) = arg.split_once('=').ok_or(ConfigError::MalformedOverride)?;
@@ -27,6 +44,9 @@ pub(crate) fn parse_config(
             "bitcoind.rpc_password" => rpc.rpc_password = Some(value.to_owned().into()),
             "bitcoind.rpc_bearer_token" => rpc.rpc_bearer_token = Some(value.to_owned().into()),
             "bitcoind.rpc_auth" => rpc.rpc_auth = Some(value.to_owned()),
+            _ if key.starts_with("bitcoind.rpc_") => {
+                return Err(ConfigError::UnknownBitcoinRpcOption.into());
+            }
             _ => apply_override_inner(key, key, parse_value(value), table)?,
         }
     }
@@ -178,9 +198,19 @@ mod tests {
     }
 
     #[test]
+    fn unquoted_credentials_do_not_appear_in_toml_errors() {
+        let config = toml::from_str("[bitcoind]\nrpc_bearer_token = 123456789").unwrap();
+        let err = parse_config(config, BitcoinRpcSettings::default(), &[]).unwrap_err();
+        assert!(err.to_string().contains("rpc_bearer_token"));
+        assert!(!format!("{err:?} {err}").contains("123456789"));
+    }
+
+    #[test]
     fn invalid_overrides_fail_without_disclosing_the_value() {
         for overrides in [
             vec!["bitcoind.rpc_url https://example.com/private-key"],
+            vec!["bitcoind.rpc_url https://example.com/private-key?query=x"],
+            vec!["bitcoind.rpc_bearer_token private-key=="],
             vec![
                 "bitcoind.rpc_auth=none",
                 "bitcoind.rpc_bearer_token=private-key",

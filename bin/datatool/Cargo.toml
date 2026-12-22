@@ -24,6 +24,7 @@ strata-asm-bridge-types.workspace = true
 strata-asm-params.workspace = true
 strata-btc-types.workspace = true
 strata-btc-verification.workspace = true
+strata-cli-common.workspace = true
 strata-config = { workspace = true, optional = true, features = ["btc-client"] }
 strata-crypto.workspace = true
 strata-identifiers.workspace = true

@@ -5,10 +5,10 @@
 
 use anyhow::Context;
 use bitcoin::{params::Params, CompactTarget};
-use bitcoind_async_client::{traits::Reader, Client};
+use bitcoind_async_client::{traits::Reader, Client, ClientResult};
 use strata_btc_types::BlockHashExt;
 use strata_btc_verification::{get_relative_difficulty_adjustment_height, L1Anchor};
-use strata_config::BitcoinRpcSettings;
+use strata_config::{redact_bitcoin_rpc_response, BitcoinRpcSettings};
 use strata_primitives::l1::{BtcParams, L1BlockCommitment, L1Height};
 use tokio::runtime;
 
@@ -32,10 +32,13 @@ pub(crate) fn fetch_l1_anchor_with_config(
         None,
         None,
     )?;
-    runtime::Runtime::new()?.block_on(fetch_l1_anchor(&client, block_height))
+    runtime::Runtime::new()?
+        .block_on(fetch_l1_anchor(&client, block_height))
+        .map_err(redact_bitcoin_rpc_response)
+        .context("failed to fetch L1 anchor from Bitcoin RPC")
 }
 
-async fn fetch_l1_anchor(client: &impl Reader, block_height: L1Height) -> anyhow::Result<L1Anchor> {
+async fn fetch_l1_anchor(client: &impl Reader, block_height: L1Height) -> ClientResult<L1Anchor> {
     // Create BTC parameters based on the current network.
     let network = client.network().await?;
     let btc_params = BtcParams::from(Params::from(network));

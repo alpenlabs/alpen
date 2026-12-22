@@ -6,6 +6,7 @@
 //! keys and other data that should not be used in production.
 
 use strata_btc_verification as _;
+use strata_cli_common::parse_cli;
 
 mod args;
 #[cfg(feature = "btc-client")]
@@ -19,7 +20,7 @@ use args::resolve_context_and_subcommand;
 use cmd::exec_subc;
 
 fn main() -> ExitCode {
-    let args: args::Args = argh::from_env();
+    let args: args::Args = parse_cli();
     let inner = || -> anyhow::Result<()> {
         let (mut ctx, subc) = resolve_context_and_subcommand(args)?;
         exec_subc(subc, &mut ctx)?;

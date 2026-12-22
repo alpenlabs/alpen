@@ -8698,6 +8698,7 @@ dependencies = [
  "strata-btcio",
  "strata-chain-worker",
  "strata-checkpoint-types",
+ "strata-cli-common",
  "strata-codec",
  "strata-codec-utils",
  "strata-common",
@@ -9348,6 +9349,9 @@ dependencies = [
 [[package]]
 name = "strata-cli-common"
 version = "0.6.0"
+dependencies = [
+ "argh",
+]
 
 [[package]]
 name = "strata-codec"
@@ -9574,6 +9578,7 @@ dependencies = [
  "strata-asm-params",
  "strata-btc-types",
  "strata-btc-verification",
+ "strata-cli-common",
  "strata-config",
  "strata-crypto",
  "strata-identifiers",

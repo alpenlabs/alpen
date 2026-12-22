@@ -2,6 +2,7 @@ use std::fmt;
 
 use anyhow::Error as AnyhowError;
 use bitcoind_async_client::error::ClientError;
+use strata_config::redact_bitcoin_rpc_response;
 
 use crate::{
     broadcaster::BroadcasterError,
@@ -55,6 +56,15 @@ pub fn is_block_height_out_of_range_error(err: &ClientError) -> bool {
             msg.contains("height") && msg.contains("out of range")
         }
         _ => false,
+    }
+}
+
+/// Redacts provider responses while preserving the reader's height-specific retry signal.
+pub fn redact_reader_error(err: ClientError) -> ClientError {
+    if is_block_height_out_of_range_error(&err) {
+        ClientError::Server(-8, "Block height out of range".into())
+    } else {
+        redact_bitcoin_rpc_response(err)
     }
 }
 
@@ -138,7 +148,7 @@ mod tests {
     use super::{
         is_block_height_out_of_range_error, is_missing_block_height_anyhow_error,
         is_retryable_anyhow_error, is_retryable_client_error, is_retryable_envelope_error,
-        retryable_reason,
+        redact_reader_error, retryable_reason,
     };
     use crate::{
         broadcaster::BroadcasterError,
@@ -153,6 +163,23 @@ mod tests {
             bitcoin_rpc: Box::new(bitcoin_rpc),
         };
         EnvelopeError::FeeRate(source)
+    }
+
+    #[test]
+    fn reader_errors_hide_reflected_credentials_and_keep_retry_classification() {
+        for err in [
+            ClientError::Status(404, "Unknown path /v2/secret".into()),
+            ClientError::Status(503, "Unavailable /v2/secret".into()),
+            ClientError::Server(-32600, "Bearer secret".into()),
+            ClientError::Server(-8, "Block height out of range /v2/secret".into()),
+        ] {
+            let retry = is_retryable_client_error(&err);
+            let missing = is_block_height_out_of_range_error(&err);
+            let redacted = redact_reader_error(err);
+            assert!(!format!("{redacted:?} {redacted}").contains("secret"));
+            assert_eq!(is_retryable_client_error(&redacted), retry);
+            assert_eq!(is_block_height_out_of_range_error(&redacted), missing);
+        }
     }
 
     #[test]

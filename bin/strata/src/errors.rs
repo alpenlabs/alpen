@@ -100,6 +100,14 @@ pub(crate) enum ConfigError {
     #[error("expected override in the form key.path=value")]
     MalformedOverride,
 
+    #[error(
+        "unknown Bitcoin RPC option (expected rpc_url, rpc_user, rpc_password, rpc_auth or rpc_bearer_token)"
+    )]
+    UnknownBitcoinRpcOption,
+
+    #[error("bitcoind.{0} must be a quoted string")]
+    BitcoinRpcType(String),
+
     #[error("missing key '{key}' in path '{path}'")]
     MissingKey { key: String, path: String },
 
