@@ -1,22 +1,20 @@
 # Order is important; the last matching pattern takes the most precedence.
 
 # Fallback to leads/PoCs
-* @storopoli @prajwolrg
+* @prajwolrg
 
 # CI, local env, repo tooling
-/.github/ @storopoli @purusang @voidash @alexhui01
-/.github/workflows/ @storopoli @purusang @voidash @alexhui01
-/.github/actions/ @storopoli @purusang @voidash @alexhui01
-/.github/dependabot.yml @storopoli @purusang
-/.config/ @storopoli @voidash
-/.justfile @storopoli @voidash
-/codecov.yml @storopoli @voidash
-/contrib/ @storopoli @voidash
-/flake.nix @storopoli
-/flake.lock @storopoli
-/.codespellrc @storopoli @voidash
-/.editorconfig @storopoli @voidash
-/.vscode/ @storopoli @voidash
+/.github/ @purusang @voidash @alexhui01
+/.github/workflows/ @purusang @voidash @alexhui01
+/.github/actions/ @purusang @voidash @alexhui01
+/.github/dependabot.yml @purusang
+/.config/ @voidash
+/.justfile @voidash
+/codecov.yml @voidash
+/contrib/ @voidash
+/.codespellrc @voidash
+/.editorconfig @voidash
+/.vscode/ @voidash
 
 # Containers
 **/Docker* @purusang @voidash @alexhui01
@@ -24,60 +22,54 @@
 
 # Rust workspace domains
 # Core protocol rarely changes this repo but co-owns btcio and the proving infrastructure.
-/crates/btcio/ @storopoli @irnb @prajwolrg
+/crates/btcio/ @irnb @prajwolrg
 
-/crates/ol/ @storopoli @purusang
-/crates/acct-types/ @storopoli @purusang
-/crates/bridge-types/ @storopoli @purusang
-/crates/bridge-params/ @storopoli @purusang
-/crates/checkpoint-types/ @storopoli @purusang
-/crates/snark-*/ @storopoli @purusang
+/crates/ol/ @purusang
+/crates/acct-types/ @purusang
+/crates/bridge-types/ @purusang
+/crates/bridge-params/ @purusang
+/crates/checkpoint-types/ @purusang
+/crates/snark-*/ @purusang
 
-/crates/chain-worker/ @storopoli @purusang
-/crates/consensus-logic/ @storopoli @purusang
-/crates/csm-*/ @storopoli @purusang
-/crates/node-context/ @storopoli @purusang
-/crates/config/ @storopoli @purusang
+/crates/chain-worker/ @purusang
+/crates/consensus-logic/ @purusang
+/crates/csm-*/ @purusang
+/crates/node-context/ @purusang
+/crates/config/ @purusang
 
-/crates/db/ @storopoli @purusang
-/crates/storage/ @storopoli @purusang
-/crates/storage-common/ @storopoli @purusang
+/crates/db/ @purusang
+/crates/storage/ @purusang
+/crates/storage-common/ @purusang
 
-/crates/rpc/ @storopoli
-/crates/proof-impl/ @purusang @storopoli @prajwolrg @irnb
-/crates/prover-core/ @prajwolrg @irnb @sapinb @storopoli @purusang
-/crates/zkvm/ @prajwolrg @irnb @sapinb @storopoli @purusang
-/crates/paas/ @prajwolrg @irnb @sapinb @storopoli @purusang
-/provers/ @purusang @storopoli @prajwolrg @sapinb
+/crates/proof-impl/ @purusang @prajwolrg @irnb
+/crates/prover-core/ @prajwolrg @irnb @sapinb @purusang
+/crates/zkvm/ @prajwolrg @irnb @sapinb @purusang
+/crates/paas/ @prajwolrg @irnb @sapinb @purusang
+/provers/ @purusang @prajwolrg @sapinb
 
-/crates/key-derivation/ @storopoli @prajwolrg
-/crates/primitives/ @storopoli @prajwolrg
-/crates/da-framework/ @storopoli @purusang @prajwolrg @irnb
-/crates/test-utils/ @storopoli @purusang @voidash
-/crates/strata-signer/ @purusang @storopoli
+/crates/key-derivation/ @prajwolrg
+/crates/primitives/ @prajwolrg
+/crates/da-framework/ @purusang @prajwolrg @irnb
+/crates/test-utils/ @purusang @voidash
+/crates/strata-signer/ @purusang
 
 # Binaries
-/bin/strata/ @storopoli @purusang
+/bin/strata/ @purusang
 /bin/datatool/ @voidash @purusang @prajwolrg
-/bin/strata-dbtool/ @storopoli
-/bin/strata-test-cli/ @voidash @storopoli @prajwolrg
+/bin/strata-test-cli/ @voidash @prajwolrg
 /bin/prover-perf/ @prajwolrg @purusang
-/bin/strata-signer/ @purusang @storopoli
+/bin/strata-signer/ @purusang
 
 # Tests and benchmarks
-/functional-tests/ @storopoli @purusang @voidash
-/benches/ @storopoli
+/functional-tests/ @purusang @voidash
 
 # Dependency metadata overrides. Keep these after crate/bin rules.
-**/Cargo.toml @storopoli @purusang
-**/Cargo.lock @storopoli @purusang
+**/Cargo.toml @purusang
+**/Cargo.lock @purusang
 
 # Repo policy/admin surfaces
 # keep last to avoid being overridden by other rules
 /.github/CODEOWNERS @pramodkandel @barakshani
-/.gitignore @storopoli
-/README.md @storopoli @barakshani @john-light @pramodkandel
+/README.md @barakshani @john-light @pramodkandel
 /CONTRIBUTING.md @pramodkandel @barakshani
-/AGENTS.md @storopoli
-/CLAUDE.md @storopoli
 /LICENSE-* @pramodkandel @barakshani
