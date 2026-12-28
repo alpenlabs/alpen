@@ -1,0 +1,52 @@
+name: Mainnet checkpoint sync
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/mainnet-params.yml"
+      - "docker/compose-checkpoint-sync-mainnet.yml"
+      - "docker/mainnet/**"
+  push:
+    branches: [main]
+    paths:
+      - "docker/compose-checkpoint-sync-mainnet.yml"
+      - "docker/mainnet/**"
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify Mainnet parameter checksums
+        working-directory: docker/mainnet/params
+        run: grep -v '^#' SHA256SUMS | sha256sum --check --strict
+      - name: Validate the Compose configuration
+        working-directory: docker
+        env:
+          BITCOIND_RPC_USER: testuser
+          BITCOIND_RPC_PASSWORD: test-password
+        run: docker compose --env-file mainnet/.env.example config --quiet
+
+  attest:
+    if: github.event_name == 'push' && github.repository == 'alpenlabs/alpen'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docker/mainnet/params
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: docker/mainnet/params/SHA256SUMS
+          create-storage-record: false

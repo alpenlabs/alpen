@@ -364,6 +364,30 @@ mod shared_network_params_tests {
 
     use super::*;
 
+    #[test]
+    fn mainnet_checkpoint_sync_rebuilds_the_deployed_genesis() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docker/mainnet");
+        let asm = load_asm_params(&dir.join("params/asm-params.json")).unwrap();
+        let ol = load_ol_params(&dir.join("params/ol-params.json")).unwrap();
+        let catalog = load_asm_execution_params(
+            &dir.join("config.toml"),
+            Path::new("params/asm-execution-params.json"),
+        )
+        .unwrap();
+
+        validate_shared_network_params(&asm, &ol).unwrap();
+        assert_eq!(asm.genesis.anchor.network, Network::Bitcoin);
+        assert_eq!(catalog.genesis_spec_id(), 0);
+        assert_eq!(
+            asm.genesis.checkpoint_config().unwrap().genesis_ol_blkid,
+            OLBlockId::from(
+                "a20af6b3967a9fca133079880c43c970fdf919d2f01979ecfec4db7dbaa016aa"
+                    .parse::<Buf32>()
+                    .unwrap()
+            )
+        );
+    }
+
     /// ASM params of a network launched on 0.3.0 with
     /// [`MN0_SHAPED_V0_PARAMS`](strata_ol_genesis::test_utils::MN0_SHAPED_V0_PARAMS):
     /// MN0's L1 anchor and bridge denomination, and the genesis block ID
