@@ -1,6 +1,9 @@
 # Docker
 
-## Quick Start
+For a Mainnet full node, follow the [checkpoint-sync operator guide](mainnet/README.md).
+The Mainnet stack pins the published image and all three network parameter files.
+
+## Development quick start
 
 ```bash
 # Copy and configure developer inputs. Set MNEMONIC for local signet mining.
@@ -97,7 +100,9 @@ parameters in place, the mounted TOML supplies the bundled node's credentials.
 docker compose -f compose-checkpoint-sync.yml up --build -d
 ```
 
-**Hosted Bitcoin mainnet.** On a fresh host, create the external network once.
+**Testing a local build against hosted Bitcoin RPC.** For the published Mainnet
+stack use the [Mainnet guide](mainnet/README.md). The development stack below
+shares an external network with the local Signet project.
 Choose one of the following authentication examples and substitute your provider's
 endpoint. These Bash prompts keep credentials out of history.
 

@@ -1,0 +1,105 @@
+{
+  "genesis": {
+    "magic": "STRA",
+    "anchor": {
+      "block": {
+        "height": 961729,
+        "blkid": "0000000000000000000055fbd96192d25981163ea0f18accc6d1e22cafe84b6f"
+      },
+      "next_target": 386020669,
+      "epoch_start_timestamp": 1786217755,
+      "network": "bitcoin"
+    },
+    "subprotocols": [
+      {
+        "Admin": {
+          "strata_administrator": {
+            "signers": [
+              "bc1qdqhumtxxx4jlan2nxy95xcmvhqssxpjmxlt5zt",
+              "bc1qd6kc62qc72yq94866l76v75xnk4xcfaq4h03vf",
+              "bc1qlzk34pl0maazw6jpjzwuv3z98l5zpu00gn3wlt"
+            ],
+            "threshold": 2
+          },
+          "strata_sequencer_manager": {
+            "signers": [
+              "bc1q9wqlkel4yp530nagge32mwfenzmex22dj8s33d",
+              "bc1qwyqmq3j2hzuwp0a9lfwckanjtm4xr83jkess70",
+              "bc1qqa74ngr37p7jftzn3fqr9vf2z8t7pqhxd25gn6"
+            ],
+            "threshold": 2
+          },
+          "alpen_administrator": {
+            "signers": [
+              "bc1qf20wthfd7ga05zm7vmweehegwtgynj2p2kvtuf",
+              "bc1qxl3sdfytxlm06kud2g0y2g5337cu96dvjcztss",
+              "bc1qvqj4kkc2ujrj04fzmqmllvpsp62d0259tspnpa"
+            ],
+            "threshold": 2
+          },
+          "strata_security_council": {
+            "signers": [
+              "bc1q9rn7rlkqk7r05tdq6s0fca64qtwjw6jdp20322",
+              "bc1qex5x5ls735luvgq7uh7ejlma060m47l7wm3fk3",
+              "bc1q5rtcdayant9tghhc5rez7tyd4jvyxjwduuj54g"
+            ],
+            "threshold": 2
+          },
+          "confirmation_depths": {
+            "strata_admin_multisig_update": 12,
+            "strata_seq_manager_multisig_update": 12,
+            "alpen_admin_multisig_update": 12,
+            "strata_security_council_multisig_update": 12,
+            "operator_update": 12,
+            "sequencer_update": 0,
+            "ol_stf_vk_update": 12,
+            "asm_stf_vk_update": 12,
+            "ee_stf_vk_update": 12,
+            "defcon3": 12,
+            "safe_harbor_address_update": 12
+          },
+          "max_seqno_gap": 10
+        }
+      },
+      {
+        "Checkpoint": {
+          "sequencer_key": "74acdd685f79c3e831590b0ab18711728f5b3c5c3ab9512b9b046363cf15d47e",
+          "checkpoint_predicate": "Sp1Groth16:4388a21c002f850ee998974d6cc00e50cd0814b098c05bfade466d28573240d057f253520121c7d728a5fd961fc179ec5eab938f564deba5b271e1c90c2c29a79648418fc12317bd9b644830ef5ffec1c2d46b5442aa8029d41eb58fb8fc939fb03365e00e1c3c9339849225980c7d3f824f80d19e2a9c2554b6ab2160fa9635528f693fc00d964538da2653f2e62499571e6c78afb8909d3ea8107f306bd6928253680a3a2c8e3c3c5153ef35c01baddac0d2e24dfee9dd922d819aae54fa90e175f9625e2677b02e199903c8131b8e9fafaa7d5b0eeda406cf3d190e01cfdce881ab30ca198e9393920d483a7260bfb731fb5d25f1aa493335a9e71297e485b7aef312c21800deef121f1e76426a00665e5c4479674322d4f75edadd46debd5cd992f6ed090689d0585ff075ec9e99ad690c3395bc4b313370b38ef355acdadcd122975b12c85ea5db8c6deb4aab71808dcb408fe3d1e7690c43d37b4ce6cc0166fa7daa11b7e9276171bb0efd647fc63e38bbfba3076f20daca8cd52bcc7284d9b1c6eb1723616533dd6ae53502c9c506a81f23f543d68750b5133ebfbe1f4746b3b0110c4684810202d51d39e2b093a0a9187afacb75e203000170f23687b2cc786b2605865c701a782e7a81549613e8f8832f6a6d86a809ca794fd7e99b54e626080c000000052d3e326f46575c5366121c3c69accde8070894991a876c26b9e18f452b679b810cf7899f06a4124034eb0cdd4d0b1ebb0c2ae50794ebf06d6132ab33d48cffde0b0ae6e491bc04c544da9e8cd4857d201b4cfa0222dbe96aac97f044fdf1c922123e064d2ffdb7f8094b727cde1c0beea6d4d551e5743a336804f8effb7f07ac097c875a6ebd0999b06e7267ff3d8a6bf859bb9635abae07cb6b3534ba409a832d84b73fb0f397e356b524f2d0e9ddc9d0f6ac75e566041147ee8554879183ec1807204ddcd27506ba72e17b55227b0bf310136ecb40c74acd52f3ccfbcba9f7011078b5c7767fe73bb54241dcd143ee805ea4383d48d46bced129482c8c2021008c7b7c98d78c07a2c4be5f6be7082ba41021611f9a2dfc016f8bbb37d36bee09ce6d246baeac24b5a404ca175c2cc4a974e217176fe2ec2a6c22eb60fd65c1",
+          "genesis_l1_height": 961729,
+          "genesis_ol_blkid": "a20af6b3967a9fca133079880c43c970fdf919d2f01979ecfec4db7dbaa016aa"
+        }
+      },
+      {
+        "Bridge": {
+          "operators": [
+            "02485e0cfb6a4923d4fdce551f43d323cabb0503a0fb144c281ab69fc332f15bc6",
+            "028178910b555a27bc8cd120b4005ca7cca78b41b8b16de6d54fb60acce9db3202",
+            "022f0dd8d32cb2c38daa67952060449b51b385d8c5e9d78b15e7c969ed6c3dc35f"
+          ],
+          "denomination": 200000000,
+          "assignment_duration": 530,
+          "operator_fee": 300000,
+          "recovery_delay": 36,
+          "safe_harbor_address": "bc1p905hx6uacs3nep9tj4x5nj3009n3w0vvtqyszs02xztacyr63mrs6jt7ah"
+        }
+      }
+    ]
+  },
+  "runtime": {
+    "spec_v2": {
+      "confirmation_depths": {
+        "strata_admin_multisig_update": 432,
+        "strata_seq_manager_multisig_update": 0,
+        "alpen_admin_multisig_update": 432,
+        "strata_security_council_multisig_update": 432,
+        "operator_update": 432,
+        "sequencer_update": 0,
+        "ol_stf_vk_update": 432,
+        "asm_stf_vk_update": 432,
+        "ee_stf_vk_update": 432,
+        "defcon3": 432,
+        "safe_harbor_address_update": 2016
+      }
+    }
+  }
+}

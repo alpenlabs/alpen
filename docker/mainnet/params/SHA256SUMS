@@ -1,0 +1,12 @@
+# Network: bitcoin
+# Revision: mainnet-r1
+# Image: public.ecr.aws/alpenlabs/strata-checkpoint-sync:v0.6.1-a6c6d56@sha256:d055994def4c9db2d88fdd0452668e86b148afb2e50798285266216846c609be
+# Node: https://github.com/alpenlabs/alpen/commit/a6c6d56b2f605afe71a4f4bf12cc178793b34d16
+# OL genesis: https://github.com/alpenlabs/alpen/actions/runs/32129873148
+# ASM genesis and runtime: https://github.com/alpenlabs/asm/blob/3227c13905559fcc5c9bc1062e3031d7957e74d5/crates/params/envs/mainnet.json
+# Spec 0: https://github.com/alpenlabs/asm/releases/download/v0.4.0/asm-predicate.txt
+# Spec 1: https://github.com/alpenlabs/asm/releases/download/v0.5.0-rc.1/asm-predicate.txt
+# Spec 2: https://github.com/alpenlabs/asm/releases/download/v0.6.2/mainnet-asm-predicate.txt
+203a632ed12286581a42fe50d4f04a0e8d42337f1cce19c3abace3ddf2f6e7b3  ol-params.json
+88857726b22ad8a4894751048381c9817b796ba172678012901d2b8032bf378b  asm-params.json
+0cc221c592e7b8ec5c76e7abb92f4bf8f76feef58f1bcbf6f72ed27bed36e0dd  asm-execution-params.json

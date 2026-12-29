@@ -1,0 +1,62 @@
+name: strata-mainnet
+
+services:
+  strata-checkpoint-sync:
+    image: public.ecr.aws/alpenlabs/strata-checkpoint-sync:v0.6.1-a6c6d56@sha256:d055994def4c9db2d88fdd0452668e86b148afb2e50798285266216846c609be
+    platform: linux/amd64
+    # Retain state on the volume even if the TOML datadir is removed or empty.
+    command: ["--datadir", "/app/data", "--health-check-host", "127.0.0.1"]
+    environment:
+      BITCOIN_NETWORK: bitcoin
+      BITCOIND_RPC_URL: ${BITCOIND_RPC_URL:?Set BITCOIND_RPC_URL in mainnet/.env}
+      BITCOIND_RPC_USER: ${BITCOIND_RPC_USER:?Set BITCOIND_RPC_USER in mainnet/.env}
+      BITCOIND_RPC_PASSWORD: ${BITCOIND_RPC_PASSWORD:?Set BITCOIND_RPC_PASSWORD in mainnet/.env}
+      OL_PARAMS_PATH: /config/params/ol-params.json
+      ASM_PARAMS_PATH: /config/params/asm-params.json
+    extra_hosts:
+      - host.docker.internal=host-gateway
+    networks:
+      - strata${BITCOIND_NETWORK:+-bitcoin}
+    volumes:
+      - type: bind
+        source: ./mainnet/config.toml
+        target: /config/config.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./mainnet/params
+        target: /config/params
+        read_only: true
+        bind:
+          create_host_path: false
+      - data:/app/data
+    ports:
+      - target: 8432
+        published: "${STRATA_RPC_PORT:-8433}"
+        host_ip: 127.0.0.1
+      - target: 9615
+        published: "${STRATA_METRICS_PORT:-9616}"
+        host_ip: 127.0.0.1
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS http://127.0.0.1:8080/healthz &&
+          curl -fsS http://127.0.0.1:8432 -H 'Content-Type: application/json'
+          -d '{"jsonrpc":"2.0","id":1,"method":"strata_getChainStatus","params":[]}'
+          | grep -q '"result"'
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  data:
+
+networks:
+  strata: {}
+  strata-bitcoin:
+    external: true
+    name: ${BITCOIND_NETWORK:-strata-bitcoin}
