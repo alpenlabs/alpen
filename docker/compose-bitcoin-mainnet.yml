@@ -14,7 +14,6 @@ name: strata-bitcoin-mainnet
 services:
   bitcoind:
     image: bitcoin/bitcoin:32.1@sha256:4c7b3041e3be2f48ed8422d235067d583f5bc37d157682932a29fa4f437dfec8
-    platform: linux/amd64
     environment:
       BITCOIND_RPC_USER: ${BITCOIND_RPC_USER:?Set BITCOIND_RPC_USER in mainnet/.env}
       BITCOIND_RPC_PASSWORD: ${BITCOIND_RPC_PASSWORD:?Set BITCOIND_RPC_PASSWORD in mainnet/.env}
