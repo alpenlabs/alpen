@@ -1,0 +1,62 @@
+# Run from docker/. Use the existing mainnet/.env for both projects.
+# BITCOIND_RPC_USER=strata
+# BITCOIND_RPC_PASSWORD='<strong password without whitespace or #>'
+# BITCOIND_NETWORK=strata-bitcoin-mainnet_default
+# BITCOIND_RPC_URL=http://bitcoind:8332
+#
+# docker compose --env-file mainnet/.env -f compose-bitcoin-mainnet.yml up -d --wait
+# Check getblockchaininfo and getindexinfo txindex inside the Bitcoin container.
+# docker compose --env-file mainnet/.env -f compose-bitcoin-mainnet.yml exec -T bitcoind bitcoin-cli -conf=/run/bitcoin/bitcoin.conf -datadir=/home/bitcoin/.bitcoin getblockchaininfo
+# Wait for initialblockdownload=false and txindex.synced=true at the tip.
+# docker compose --env-file mainnet/.env up -d --wait
+name: strata-bitcoin-mainnet
+
+services:
+  bitcoind:
+    image: bitcoin/bitcoin:32.1@sha256:4c7b3041e3be2f48ed8422d235067d583f5bc37d157682932a29fa4f437dfec8
+    environment:
+      BITCOIND_RPC_USER: ${BITCOIND_RPC_USER:?Set BITCOIND_RPC_USER in mainnet/.env}
+      BITCOIND_RPC_PASSWORD: ${BITCOIND_RPC_PASSWORD:?Set BITCOIND_RPC_PASSWORD in mainnet/.env}
+    tmpfs: [/run/bitcoin]
+    # Keep the password out of command arguments and the persistent data volume.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        case "$$BITCOIND_RPC_USER" in *[!a-zA-Z0-9_-]*) echo "Invalid BITCOIND_RPC_USER" >&2; exit 1 ;; esac
+        case "$$BITCOIND_RPC_PASSWORD" in ''|*[[:space:]#]*) echo "Invalid BITCOIND_RPC_PASSWORD" >&2; exit 1 ;; esac
+        cat /config/bitcoin.conf > /run/bitcoin/bitcoin.conf
+        printf 'rpcuser=%s\nrpcpassword=%s\n' "$$BITCOIND_RPC_USER" "$$BITCOIND_RPC_PASSWORD" >> /run/bitcoin/bitcoin.conf
+        unset BITCOIND_RPC_PASSWORD
+        chown bitcoin:bitcoin /run/bitcoin/bitcoin.conf
+        exec /entrypoint.sh bitcoind "$$@" \
+          -rpcwhitelist="$$BITCOIND_RPC_USER:getblockchaininfo,getindexinfo,getblockcount,getblockhash,getblockheader,getblock,getrawtransaction"
+      - sh
+    command:
+      - -conf=/run/bitcoin/bitcoin.conf
+      - -printtoconsole
+      - -dbcache=${BITCOIND_DBCACHE_MIB:-1024}
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - data:/home/bitcoin/.bitcoin
+      - type: bind
+        source: ./bitcoin-mainnet/bitcoin.conf
+        target: /config/bitcoin.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    restart: unless-stopped
+    stop_grace_period: 10m
+    logging:
+      driver: local
+    healthcheck:
+      # Check RPC availability during initial download. Check sync separately.
+      test: ["CMD", "bitcoin-cli", "-conf=/run/bitcoin/bitcoin.conf", "-datadir=/home/bitcoin/.bitcoin", "getblockchaininfo"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  data:
