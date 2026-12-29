@@ -11,6 +11,11 @@ images. The [Compose file](../compose-checkpoint-sync-mainnet.yml)
 pins the published image by digest. No build, key generation or parameter
 download is needed after checkout.
 
+If you run [Bitcoin Core](../compose-bitcoin-mainnet.yml) on the same host,
+budget at least 800 GB for the unpruned blockchain and transaction index,
+plus space for growth and the Strata database. With the default
+`dbcache=1024` (1 GiB), the initial Bitcoin sync can take several days.
+
 Local tests used Engine 29.10.2 and Compose 5.8.1 with AMD64 emulation.
 They verified Mainnet genesis and network mismatch handling. The progress
 and restart checks used a separate Bitcoin Core regtest fixture.
@@ -50,7 +55,7 @@ process arguments can read the credentials.
 | Where Bitcoin runs | Settings in `mainnet/.env` |
 |---|---|
 | On the Docker host | Use `BITCOIND_RPC_URL=http://host.docker.internal:8332`. On native Linux bind Core to a private address reachable from the Docker bridge and allow only the required source subnet. A loopback-only listener is unreachable through the host gateway. |
-| Separate Compose project | Start Bitcoin first. Set `BITCOIND_NETWORK=bitcoin_default` to its actual network name and `BITCOIND_RPC_URL=http://bitcoind:8332` to its service name and container port. No host port is needed. |
+| Separate Compose project | Start Bitcoin Core first. For [this Compose file](../compose-bitcoin-mainnet.yml), set `BITCOIND_NETWORK=strata-bitcoin-mainnet_default` and `BITCOIND_RPC_URL=http://bitcoind:8332`. For another project, use its network name and RPC address. |
 | Remote | Use a trusted HTTPS endpoint such as `BITCOIND_RPC_URL=https://rpc.example.org/bitcoin`. Leave `BITCOIND_NETWORK` unset. |
 
 Compose creates a network for Strata unless you set `BITCOIND_NETWORK` to an
