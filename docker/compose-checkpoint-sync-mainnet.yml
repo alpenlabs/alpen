@@ -17,6 +17,7 @@ services:
       - host.docker.internal=host-gateway
     networks:
       - strata${BITCOIND_NETWORK:+-bitcoin}
+      - rpc
     volumes:
       - type: bind
         source: ./mainnet/config.toml
@@ -56,6 +57,8 @@ volumes:
   data:
 
 networks:
+  rpc:
+    name: strata-mainnet-rpc
   strata: {}
   strata-bitcoin:
     external: true

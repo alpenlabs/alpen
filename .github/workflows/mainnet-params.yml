@@ -26,12 +26,19 @@ jobs:
       - name: Verify Mainnet parameter checksums
         working-directory: docker/mainnet/params
         run: grep -v '^#' SHA256SUMS | sha256sum --check --strict
-      - name: Validate the Compose configuration
+      - name: Verify Strata's networks with and without a containerized Bitcoin Core
         working-directory: docker
+        shell: bash
         env:
           BITCOIND_RPC_USER: testuser
           BITCOIND_RPC_PASSWORD: test-password
-        run: docker compose --env-file mainnet/.env.example config --quiet
+        run: |
+          for network in '' strata-bitcoin-mainnet_default; do
+            BITCOIND_NETWORK="$network" docker compose --env-file mainnet/.env.example config --format json |
+              jq -e --arg bitcoin "${network:-strata-mainnet_strata}" '
+                .services["strata-checkpoint-sync"].networks as $attached
+                | [.networks[$attached | keys[]].name] | sort == ([$bitcoin, "strata-mainnet-rpc"] | sort)'
+          done
 
   attest:
     if: github.event_name == 'push' && github.repository == 'alpenlabs/alpen'
