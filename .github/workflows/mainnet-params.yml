@@ -26,19 +26,30 @@ jobs:
       - name: Verify Mainnet parameter checksums
         working-directory: docker/mainnet/params
         run: grep -v '^#' SHA256SUMS | sha256sum --check --strict
-      - name: Verify Strata's networks with and without a containerized Bitcoin Core
+      - name: Check Strata's Docker networks
         working-directory: docker
-        shell: bash
+        shell: python
         env:
           BITCOIND_RPC_USER: testuser
           BITCOIND_RPC_PASSWORD: test-password
         run: |
-          for network in '' strata-bitcoin-mainnet_default; do
-            BITCOIND_NETWORK="$network" docker compose --env-file mainnet/.env.example config --format json |
-              jq -e --arg bitcoin "${network:-strata-mainnet_strata}" '
-                .services["strata-checkpoint-sync"].networks as $attached
-                | [.networks[$attached | keys[]].name] | sort == ([$bitcoin, "strata-mainnet-rpc"] | sort)'
-          done
+          import json
+          import os
+          import subprocess
+
+          def strata_networks(bitcoin_network):
+              command = ["docker", "compose", "--env-file", "mainnet/.env.example", "config", "--format", "json"]
+              env = {**os.environ, "BITCOIND_NETWORK": bitcoin_network}
+              config = json.loads(subprocess.check_output(command, env=env))
+              attached = config["services"]["strata-checkpoint-sync"]["networks"]
+              return {config["networks"][key]["name"] for key in attached}
+
+          # Host or remote Bitcoin Core
+          assert strata_networks("") == {"strata-mainnet_strata", "strata-mainnet-rpc"}
+
+          # Bitcoin Core in Docker
+          bitcoin = "strata-bitcoin-mainnet_default"
+          assert strata_networks(bitcoin) == {bitcoin, "strata-mainnet-rpc"}
 
   attest:
     if: github.event_name == 'push' && github.repository == 'alpenlabs/alpen'
