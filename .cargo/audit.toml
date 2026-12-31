@@ -43,4 +43,10 @@ ignore = [
   # multiplication path. Remove this entry once SP1 depends on
   # curve25519-dalek >= 5.1.0.
   "RUSTSEC-2026-0620",
+  # eventsource-stream 0.2.3 can panic on a leading UTF-8 byte order mark.
+  # Only sp1-sdk 6.10.0 pulls it in, for the host-side TEE response stream.
+  # Alpen and zkaleido v0.6.0 use ordinary proof requests without TEE 2FA.
+  # Reassess before enabling TEE 2FA or using the parser directly. Remove
+  # this exception when the lockfile selects a patched version or drops the crate.
+  "RUSTSEC-2026-0733",
 ]
