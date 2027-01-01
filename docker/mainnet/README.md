@@ -58,12 +58,19 @@ process arguments can read the credentials.
 | Separate Compose project | Start Bitcoin Core first. For [this Compose file](../compose-bitcoin-mainnet.yml), set `BITCOIND_NETWORK=strata-bitcoin-mainnet_default` and `BITCOIND_RPC_URL=http://bitcoind:8332`. For another project, use its network name and RPC address. |
 | Remote | Use a trusted HTTPS endpoint such as `BITCOIND_RPC_URL=https://rpc.example.org/bitcoin`. Leave `BITCOIND_NETWORK` unset. |
 
-Compose creates a network for Strata unless you set `BITCOIND_NETWORK` to an
-existing Bitcoin network. Use a dedicated network for the two services.
+For the Bitcoin connection, Compose joins Strata to `BITCOIND_NETWORK` when set
+and creates a project network when it is unset.
+
+Compose also creates the `strata-mainnet-rpc` bridge for local RPC clients.
+Start Strata first, then pass `--network strata-mainnet-rpc` to `docker run`
+when launching an Alpen full node on the same host. Set its `client_url` to
+`http://strata-checkpoint-sync:8432`. Keep Bitcoin Core on its own network.
+If you run multiple Strata Mainnet stacks on one Docker host, give each stack
+its own RPC bridge name and use that name in the corresponding Alpen command.
 
 The pinned release predates [public RPC resource limits](https://github.com/alpenlabs/alpen/pull/2527).
 RPC and metrics publish to host loopback. Containers on the same network can
-also reach them directly. Keep this network private.
+also reach them directly. Attach only trusted containers to Strata's networks.
 To change ports, set `STRATA_RPC_PORT` or `STRATA_METRICS_PORT` and adjust
 the checks below.
 
