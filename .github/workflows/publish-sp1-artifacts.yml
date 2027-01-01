@@ -96,7 +96,7 @@ jobs:
         run: python3 .github/scripts/sp1_artifact_publish.py resolve-build
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::496607027995:role/github-actions-alpen-sp1-s3
           aws-region: ${{ env.AWS_REGION }}
@@ -247,7 +247,7 @@ jobs:
           path: artifacts/sp1/
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::496607027995:role/github-actions-alpen-sp1-s3
           aws-region: ${{ env.AWS_REGION }}
